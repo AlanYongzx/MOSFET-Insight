@@ -1,0 +1,11 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MOSFET Insight · 本地器件库</title><link rel="stylesheet" href="/static/style.css">
+<body>
+<aside><header><svg viewBox="0 0 36 36" width="36" fill="none" stroke="#52e1bd" stroke-width="2.8"><path d="M2 25h5V11h6v14h6V11h6v14h9"/><path d="M7 6h18M7 30h18" opacity=".45"/></svg><strong>MOSFET <em>Insight</em></strong></header>
+<button class="upload" id="up">＋　上传数据手册</button><input type="file" id="file" multiple accept=".pdf" hidden>
+<div class="between"><b>本地器件库</b><span id="count"></span></div>
+<input type="search" id="search" placeholder="搜索型号、厂家…">
+<nav></nav><footer><i></i> 仅本机存储 <small>V1.2</small></footer></aside>
+<main><div class="top"><div>器件库　 /　 <b id="crumb"></b></div><div class="actions"><button id="compare">⇄　器件对比</button><details><summary>↓　导出数据</summary><div id="exports"></div></details></div></div>
+<section id="content"></section></main>
+<dialog id="detail"></dialog><div id="toast" hidden></div><div id="drop" hidden>松开以上传 PDF</div>
+<script src="/static/app.js"></script><script src="/static/curves.js"></script><script src="/static/physics.js"></script><script src="/static/design.js"></script></body></html>
