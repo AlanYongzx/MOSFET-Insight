@@ -4,3 +4,7 @@ pymupdf==2.2
 waitress==3.0.2
 xlsxwriter==3.3.6
 numpy==2.5.5
+scipy>=1.15
+
+tesserocr==2.13.0
+Pillow==13.0.0

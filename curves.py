@@ -148,7 +148,7 @@ page_text={
 'IRFP4368PbF':{3:'8ac828ed9297',4:'f96933a91ddf'},
 'IRFP7530PbF':{4:'b493bd8e0d1d',5:'7123983e1fe2'}}
 def extract(path,name):
- out=[];errors=[]
+ out=[];errors=[];suggestions=[];pages=[]
  with lock,pdf.open(path) as doc:
   for c in profiles.get(name,[]):
    try:
@@ -157,6 +157,15 @@ def extract(path,name):
     out.append(digitize(pg,c))
    except (ValueError,RuntimeError,IndexError):
     errors.append(f"P.{c['p']} 图 {c['fig']} 版式或曲线不匹配")
+  if not out:
+   from autoplot import scan
+   suggestions,pages=scan(doc)
+   from raster32 import recover
+   suggestions.extend(recover(doc,suggestions))
+  from output33 import recover33
+  suggestions.extend(recover33(doc,out+suggestions))
+  from recovery35 import recover35
+  suggestions.extend(recover35(doc,out+suggestions))
  for r in list(out):
   if r['k']==C:out.extend(integrate(r,k) for k in (Q,E))
- return dict(series=out,errors=sorted(set(errors)))
+ return dict(series=out,suggestions=suggestions,pages=pages,errors=sorted(set(errors)))

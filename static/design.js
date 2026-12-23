@@ -12,8 +12,8 @@ async function engineering(heat){
  const key=(heat?'heat-':'zvs-')+device.id
  const saved=JSON.parse(localStorage.getItem(key)||'null')
  const ex=heat?{model:'0',mode:'ambient',rms:8,ref:40,other:1,jc:src.theta,cs:.3,sa:4}:
- {source:src.charges.length?'0':'manual',bus:src.rating>=500?400:24,dead:150,reserve:20,current:2,slope:0,parallel:1,cp:30,fill:'strict',manual:'',low:''}
- let point=saved||{...ex},result
+ {source:src.charges.length?'0':'manual',spike:0,derate:100,bus:src.rating>=500?400:24,dead:150,reserve:20,current:2,slope:0,parallel:1,cp:30,fill:'strict',manual:'',low:''}
+ let point={...ex,...saved},result
  const n=(id,title,min=0)=>'<label data-field="'+id+'">'+title+'<input type="number" step="'+(id==='parallel'?1:'any')+'" min="'+min+'" name="'+id+'" value="'+esc(point[id])+'"></label>'
  const select=(id,title,a)=>'<label class="wide" data-field="'+id+'">'+title+'<select name="'+id+'">'+a.map(([v,t])=>'<option value="'+esc(v)+'" '+(String(point[id])===String(v)?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label>'
  const fields=heat?
@@ -23,7 +23,7 @@ async function engineering(heat){
  select('source','单管 Qoss 来源',[...src.charges.map((m,i)=>[i,m.label]),['manual','手动输入当前电压下的总 Qoss']])+
  select('fill','缺失低压段的处理',[['strict','仅算下限 · 不外推'],['known','补入已知的低压段电荷'],['estimate','按首点 Coss 恒定估算']])+
  n('low','缺失段单管电荷 / nC')+n('manual','单管总 Qoss / nC')+
- n('bus','母线电压 / V',.001)+n('parallel','每个开关位置并联数',1)+n('cp','节点附加电容 / pF')+n('current','换流起始电流 / A',-1e5)+n('dead','设定死区 / ns',.001)+n('reserve','不可用时间 / ns')+n('slope','电流斜率 / A/μs',-1e6)
+ n('bus','母线电压 / V',.001)+n('spike','尖峰增量 / V')+n('derate','最大耐压利用率 / %',.01)+n('parallel','每个开关位置并联数',1)+n('cp','节点附加电容 / pF')+n('current','换流起始电流 / A',-1e5)+n('dead','设定死区 / ns',.001)+n('reserve','不可用时间 / ns')+n('slope','电流斜率 / A/μs',-1e6)
  view.innerHTML='<div class="bar engbar"><h2>'+(heat?'热态导通与稳态结温':'半桥换流与死区分析')+'</h2><div class="actions"><span id="state" class="badge">'+(saved?'本机已保存':'示例工况')+'</span><button id="example">载入示例</button><button id="report">↓ 计算记录</button></div></div><div class="eng"><div class="panel pad"><form class="inputs">'+fields+'</form><p id="limits"></p><small>'+(heat?'电流按单只管的完整周期统计。其他损耗可包含开关和反向导通损耗，避免重复计入。独立散热器模型不含热耦合。':'对称半桥，两侧同型号、同并联数。正电流表示帮助本次换流。不可用时间为自行评估的时序扣减量，示例仅供试算。')+'</small></div><div class="panel pad" id="answer12"></div></div>'
  const form=view.querySelector('form'),out=$('#answer12')
  const visible=(id,yes)=>form.querySelector('[data-field="'+id+'"]').hidden=!yes
@@ -56,6 +56,7 @@ async function engineering(heat){
     const s=src.charges[o.source]?.s
     visible('manual',!s);visible('fill',s?.base>0);visible('low',s?.base>0&&o.fill==='known')
     $('#limits').textContent=s?'P.'+s.p+' 图 '+s.fig+' · 电压覆盖 '+f(s.points[0][0])+' – '+f(s.points.at(-1)[0])+' V。'+(s.base>0?'缺少 0 – '+f(s.base)+' V 的电荷。':''):'请输入当前母线电压下的单管总电荷，改变母线电压后需重填。'
+    if(!(Number.isFinite(o.spike)&&o.spike>=0&&o.derate>0&&o.derate<=100&&o.bus+o.spike<src.rating*o.derate/100))throw Error('含尖峰电压达到耐压限制或输入无效')
     result=Physics.zvs(src,o)
     const r=result,lower=r.partial?'下限':'',bad=r.reverse||r.partial||r.ratio<1
     out.innerHTML='<div class="between"><h2>换流电荷初筛</h2><span class="badge '+(bad?'bad':'')+'">'+r.status+'</span></div><div class="metrics12">'+box('最小起始电流'+lower,r.min,'A')+box('最短设定死区'+lower,r.requested,'ns')+box('节点所需电荷'+lower,r.need,'nC')+box('可用死区',r.t,'ns')+'</div>'+

@@ -27,29 +27,45 @@ def cond(s):
  return re.sub(r'\b([VIRT]) (GS|DS|DD|D|C|j|J|F|G|R|SD|S)\b',r'\1\2',s).strip(' -·').replace(' VF =',' V · F =')
 def number(s):
  if re.fullmatch(r'[+-]?\d+(?:\.\d+)?',s):return float(s)
-def parse(blob):
+def parse(blob,filename=""):
  with lock,pdf.open(stream=blob,filetype='pdf') as d:
   if d.needs_pass or not 1<=len(d)<=150:raise ValueError('请使用未加密的 1–150 页 PDF')
   head=clean(d[0].get_text())
   txt=head+' '+clean(d[min(1,len(d)-1)].get_text())
   models=re.findall(r'\b(?:IRF[A-Z]*|IP[A-Z]{1,4}|IM[A-Z]{1,4}|C[23]M|ST[A-Z]{1,5}|BS[ACZ]|SCT|FD[A-Z]+|AO|NVM|TK|IX[A-Z]+)\d[A-Za-z0-9\-]{3,}(?:PbF)?\b',txt)
-  if not models:raise ValueError('未能从前两页识别型号，请使用支持的文本型器件手册')
+  if not models:models=['PDF-'+hashlib.sha256(blob).hexdigest()[:8]]
   name=Counter(models).most_common(1)[0][0]
   pkg=re.search(r'(?:PG-)?TO[ -]?\d{3}(?:AC|-\d)?|TOLL',head)
   rev=re.search(r'Rev(?:ision|\.)?\s*([\d.]+)',head)
   brand='Infineon' if re.search('infineon|英飞凌|IRF|OptiMOS|CoolSiC',txt,re.I) else 'Cree / Wolfspeed' if re.search('C3M|Wolfspeed|Cree',txt,re.I) else '待确认'
-  result=dict(id=hashlib.sha256(blob).hexdigest(),name=name,brand=brand,tech='SiC' if re.search('SiC|Carbide|碳化硅',head) else 'Si' if re.search('IRFP|HEXFET|StrongIRFET|OptiMOS',txt,re.I) else '待确认',pkg=pkg[0] if pkg else '待确认',rev=rev[1] if rev else '—',pages=len(d),items=[])
+  from layout31 import identity,supplement
+  name,brand,variants=identity(txt,name,brand)
+  hint=filename.rsplit('.',1)[0].upper()
+  if hint in variants:name=hint
+  result=dict(variants=variants,id=hashlib.sha256(blob).hexdigest(),name=name,brand=brand,tech='SiC' if re.search('SiC|Carbide|碳化硅',head) else 'Si' if re.search('IRFP|HEXFET|StrongIRFET|OptiMOS',txt,re.I) else '待确认',pkg=pkg[0] if pkg else '待确认',rev=rev[1] if rev else '—',pages=len(d),items=[])
   for j in range(min(len(d),10)):
    pg=d[j]
    if max(pg.rect)>2200:raise ValueError('页面尺寸超出限制')
    read(pg,result['items'])
-  if len(result['items'])<4:raise ValueError('缺少可解析的参数表，暂不支持扫描件或该版式')
+  original={r['k'] for r in result['items']}
+  if not {'VDSS','RDS(on)','Qg','Coss'}<=original:
+   for j in range(min(7,len(d))):supplement(d[j],result['items'],original)
+  if brand in ('TI','Vishay','ST','Infineon') and result['tech']=='待确认' and re.search(r'MOSFET|OptiMOS|COOLMOS',txt,re.I):
+   result['tech']='Si' if not re.search('GaN|gallium',txt,re.I) else '待确认'
   for p in range(min(7,len(d))):
    words=' '.join(clean(d[p].get_text()).split())
    limit=re.search(r'package limitation current is (\d+)\s*A',words,re.I)
    for r in result['items']:
     if r['k']=='ID' and limit:r['c']+=f" · 注意：封装限流 {limit[1]} A，见 P.{p+1} 脚注"
     if r['k']=='EAS' and r['p']==p+1 and 'device destruction' in words:r['c']+=' · 注意：Typ 为破坏时典型值，超出额定范围，见脚注'
+  # Reject a factor-of-1000 conflict between front matter and electrical table.
+  ohms=[float(x) for x in re.findall(r'(\d+(?:\.\d+)?)\s*Ω\b',' '.join(head.split()))]
+  for item in result['items']:
+   if item['k']=='RDS(on)' and item['vals'][2] in ohms:
+    item['conflict']=True
+    item['c']='注意：与首页 Ω 数值相同，内页标作 mΩ，暂停用于计算。'+item['c']
+  from limits35 import supplement_limits
+  supplement_limits(d,result['items'],spec)
   return result
 
 def read(pg,out):
@@ -67,6 +83,7 @@ def read(pg,out):
   g,label,u=spec[k]
   if unit and unit!=u:
    if (unit,u) in [('Ω','mΩ'),('nF','pF'),('μC','nC')]:vals=[n*1000 if n!=None else None for n in vals]
+   elif (unit,u)==('pC','nC'):vals=[n/1000 if n!=None else None for n in vals]
    elif (unit,u)!=('K/W','°C/W'):return
   out.append(dict(k=k,label=label,group=g,u=u,vals=vals,c=cond(c),p=pg.number+1,box=[round(a/pg.rect.height*100,3),round(b/pg.rect.height*100,3)]))
  seen=set()
@@ -143,4 +160,3 @@ def read(pg,out):
   if s=='VGS' and 'transient' in line.lower():
    ns=re.fullmatch(r'(-\d+)/\+(\d+)',tail)
    if ns:add('VGS',[float(ns[1]),None,float(ns[2])],line,y-9,y+9)
-

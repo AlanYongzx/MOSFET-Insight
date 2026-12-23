@@ -15,20 +15,21 @@ const Physics=(()=>{
  function sources(d,series){
   const find=k=>d.items.find(r=>r.k===k)
   const thermal=[]
-  for(const s of series.filter(r=>r.k==='RDS(on)')){
+  for(const s of series.filter(r=>r.k==='RDS(on)'&&!r.note.includes('壳温'))){
+   if(s.points[0][0]>25||s.points.at(-1)[0]<25)continue
    if(s.unit==='mΩ'){
     thermal.push({s,label:s.note+' · 绝对值',r25:interp(s.points,25)})
     continue
    }
    const gate=Number(s.note.match(/([\d.]+)\s*V\b/)?.[1])
-   for(const r of d.items.filter(r=>r.k==='RDS(on)')){
+   for(const r of d.items.filter(r=>r.k==='RDS(on)'&&(!r.conflict||r.original))){
     const c=r.c.replace(/\s+/g,'').toUpperCase()
     if(!/T[JC]=25°C/.test(c)||Number(c.match(/VGS=([\d.]+)V/)?.[1])!==gate)continue
     for(const j of [1,2])if(r.vals[j]>0)thermal.push({s,r25:r.vals[j],base:r, label:s.note+' · '+(j===1?'Typ':'Max')+' '+r.vals[j]+' mΩ'})
    }
   }
   thermal.sort((a,b)=>Number(a.label.includes('Max'))-Number(b.label.includes('Max')))
-  const charges=series.filter(s=>s.k==='Qoss').map(s=>({s,label:(s.base>0?'ΔQ · ':s.base===0?'Q · ':'原图 · ')+s.method+' / P.'+s.p}))
+  const charges=series.filter(s=>s.k==='Qoss').map(s=>({s,cap:series.find(c=>c.k==='Coss'&&c.custom===s.custom),label:(s.custom?'标定 #'+s.custom+' · ':'')+(s.base>0?'ΔQ · ':s.base===0?'Q · ':'原图 · ')+s.method+' / P.'+s.p}))
   const cap=series.find(s=>s.k==='Coss')
   const jc=find('RθJC'),tj=find('TJ')
   return {thermal,charges,cap,jc,theta:jc?.vals[2]??jc?.vals[1],tmax:tj?.vals[2],tmin:tj?.vals[0],rating:find('VDSS')?.vals[0]}
@@ -65,11 +66,12 @@ const Physics=(()=>{
   if(o.source==='manual')return {single:num(o,'manual',.000001,1e8),basis:'手动输入单管总电荷'}
   check(s,'缺少电荷数据')
   const delta=interp(s.points,v)
-  if(!s.base)return {single:delta,basis:s.base===0?'从 0 V 积分':'厂家 Qoss 原图'}
+  if(!s.base)return {single:delta,basis:s.base===0?'从 0 V 积分':s.custom?'用户标定 Qoss':'厂家 Qoss 原图'}
   let low=0,partial=false,basis='仅区间电荷'
   if(o.fill==='estimate'){
-   check(src.cap?.points[0][0]===s.base,'缺少对应 Coss 起点')
-   low=src.cap.points[0][1]*s.base/1000;basis='低压段恒电容近似'
+   const cap=src.charges[o.source].cap||src.cap
+   check(cap?.points[0][0]===s.base,'缺少对应 Coss 起点')
+   low=cap.points[0][1]*s.base/1000;basis='低压段恒电容近似'
   }else if(o.fill==='known'){
    low=num(o,'low',.000001,1e8);basis='补入低压段电荷'
   }else partial=true
@@ -100,4 +102,3 @@ const Physics=(()=>{
  return {sources,heat,zvs,interp}
 })()
 if(typeof module!=='undefined')module.exports=Physics
-

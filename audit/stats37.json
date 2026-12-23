@@ -1,0 +1,11 @@
+{
+  "manual": 232,
+  "energy": 232,
+  "direct": 132,
+  "curves": 148,
+  "auto": 146,
+  "maxTempDelta": 6.394884621840902e-14,
+  "refMedian": 1.2294814904118878,
+  "refMax": 2.1892457095795903,
+  "fitMedian": 0.6503
+}

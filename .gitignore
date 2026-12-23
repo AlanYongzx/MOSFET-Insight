@@ -5,3 +5,13 @@ build/
 dist/
 *.spec
 *.log
+
+data37/
+data3*/
+audit/model37.json
+audit/results*/
+node_modules/
+*.sqlite*
+*.env
+.env*
+*.pyc

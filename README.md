@@ -1,25 +1,14 @@
-# MOSFET Insight · V1.2
+# MOSFET Insight · V3.7
 
-**Local MOSFET datasheet analysis, curve digitization, thermal estimation and ZVS screening.** The interface and user guide are in Chinese.
+本地运行的 MOSFET 数据手册分析工具。上传 PDF，核对参数与曲线，比较候选器件，再用自己的功率波形估算结温。界面与计算服务运行在本机，无需云端模型或 API 密钥。
 
-MOSFET Insight 是一个在本机运行的功率器件选型工具。导入 PDF 后，可以从参数表跳回手册原页，核对测试条件，导出曲线数据，并估算热态损耗、稳态结温和半桥换流所需电荷。计算和文件存储均在本地完成，无需云端模型或 API 密钥。
+[更新记录](CHANGELOG.md) · [电热分析指南](docs/ELECTROTHERMAL.md) · [验证与复现](docs/VALIDATION.md) · [功率波形示例](waveforms/power37.csv)
 
-[版本下载](../../releases) · [8 份示例手册](datasheets/) · [离线使用说明](使用说明.html) · [验证方法](#验证与复现)
+![STP8NK80Z 的两周期功率与结温示例，壳温 60 °C](audit/pulseui.png)
 
-![MOSFET Insight 参数明细与器件库](audit/desktop.png)
+## Windows 快速启动
 
-## 快速开始
-
-### Windows x64 便携版
-
-1. 从 [Releases](../../releases) 下载 `MOSFET-Insight-V1.2-Windows-x64.zip`。GitHub 自动生成的 **Source code** 压缩包只包含源码。
-2. 完整解压到可写目录，保留 `_internal` 与 `datasheets` 文件夹。双击 `MOSFET-Insight.exe`，无需另装 Python。
-3. 首次启动自动导入 8 份示例。浏览器未自动打开时，复制控制台显示的本地地址。程序从 `127.0.0.1:18120` 开始选择可用端口，最多尝试到 18139。
-4. 保持控制台运行。按 **Ctrl+C** 或关闭控制台退出。请勿同时启动同一目录下的多个实例。
-
-### 从源码运行
-
-以下命令使用 Windows 和 64 位 Python 3.14。在下载并解压的源码根目录执行，首次安装依赖需要联网。
+使用 64 位 Python 3.14。在可写目录解压 [main 源码](https://github.com/AlanYongzx/MOSFET-Insight/archive/refs/heads/main.zip)，双击 **启动V3.7.cmd**。首次安装依赖需要网络。也可以在项目根目录执行以下 PowerShell 命令。
 
 ```powershell
 py -3.14 -m venv .venv
@@ -27,86 +16,42 @@ py -3.14 -m venv .venv
 .\.venv\Scripts\python.exe launcher.py
 ```
 
-如需自己构建 Windows 程序，可在项目根目录运行 `build.cmd`，输出位于 `dist\MOSFET-Insight`。请分发整个目录。
+浏览器自动打开。默认地址为 http://127.0.0.1:8037/ ，端口占用时依次尝试到 8056，以控制台地址为准。保持窗口运行，按 Ctrl+C 退出。使用 `launcher.py --quiet` 可关闭自动打开浏览器的行为。
 
-## 用一份手册走完分析
+**本次发布提供 V3.7 源码。** 历史 [v1.2](https://github.com/AlanYongzx/MOSFET-Insight/tree/v1.2) 的可执行文件仍属于旧版。不要用旧版数据库覆盖新版目录。
 
-以 **IMZA65R050M2H** 为例，以下数值来自附带手册及示例输入，仅用于复现软件计算。
+## 第一次试用
 
-| 页面 | 操作 | 预期结果 |
-| --- | --- | --- |
-| 参数明细 | 搜索 `RDS(on)`，点击 18 V、25 °C 对应行 | 第 5 页高亮显示原表，Typ 为 50 mΩ，Max 为 62 mΩ |
-| 特性曲线 | 选择 Qoss 原图，输入 400 V | 读数约 41.89 nC，可切换到原图叠线并导出 CSV |
-| 热设计 | 选 50 mΩ 基准，环境 40 °C，单管整周期 RMS 8 A，额外损耗 1 W，RθJC / CS / SA 分别为 0.98 / 0.3 / 4 K/W | 结温约 64 °C，热态导通损耗约 3.54 W |
-| ZVS 分析 | 设母线 400 V，每侧一只管，附加电容 30 pF，起始电流 2 A，斜率 0，死区 150 ns，扣除 20 ns | 节点需约 95.78 nC，最小起始电流约 0.737 A，最短设定死区约 67.9 ns |
+首次启动导入 [8 份 PDF](datasheets/)。可先查看参数页码、测试条件、曲线标定和器件对比。公开样本与 232 份回归测试库范围不同，随附的 8 份均未提取到自动 ZθJC 候选。
 
-![原始 PDF 对照与参数修订](audit/source.png)
+**不需要额外 PDF 就能运行瞬态示例。** 任选一款器件，进入「电热仿真」，将热模型改为「手工 Foster 网络」，粘贴以下两行演示参数。每行依次为热阻 K/W 和时间常数 s。
 
-<details>
-<summary>查看热设计与 ZVS 分析页面</summary>
-
-![热设计与迭代曲线](audit/heat12.png)
-
-![半桥换流电荷与死区分析](audit/zvs12.png)
-
-</details>
-
-## 手册与曲线覆盖
-
-这 8 份手册均支持 RDS(on) 温度曲线和 Coss 电压曲线。下表区分厂家原图和积分结果。**区间积分**只覆盖提取到的起点至目标电压，未计入缺失的低压段。
-
-| 型号 | 耐压 | Qoss | Eoss |
-| --- | ---: | --- | --- |
-| [C3M0045065K](datasheets/01_C3M0045065K.pdf) | 650 V | 积分 | 原图 |
-| [IMZA65R050M2H](datasheets/02_IMZA65R050M2H.pdf) | 650 V | 原图 | 原图 |
-| [IPT012N08N5](datasheets/03_IPT012N08N5.pdf) | 80 V | 积分 | 积分 |
-| [IRF3205PbF](datasheets/04_IRF3205PbF.pdf) | 55 V | 区间积分 | 区间积分 |
-| [IRF100P218](datasheets/05_IRF100P218.pdf) | 100 V | 区间积分 | 区间积分 |
-| [IRF100P219](datasheets/06_IRF100P219.pdf) | 100 V | 积分 | 积分 |
-| [IRFP4368PbF](datasheets/07_IRFP4368PbF.pdf) | 75 V | 区间积分 | 原图 |
-| [IRFP7530PbF](datasheets/08_IRFP7530PbF.pdf) | 60 V | 区间积分 | 原图 |
-
-- **表格解析**支持部分带文本层的 PDF。单份上限 40 MB、150 页，参数表扫描前 10 页。扫描件、多型号共表和陌生排版可能无法解析。
-- **曲线提取**按这 8 份样本的型号、图页文本和已校准坐标轴匹配。其他修订即使型号相同，也可能没有曲线。图例遮挡处有插值，请对照原图。
-- **参数复核**应同时检查单位、Min / Typ / Max、温度、栅压和脚注。不同工况的数值不宜直接排名。
-
-## 计算边界
-
-**热设计**使用单管稳态热路径。导通损耗采用整周期沟道 RMS 电流，按温度曲线更新电阻，再求解热平衡。已知壳温时只使用结壳热阻。多管共用散热器、脉冲热阻抗和热耦合需要额外建模。典型温度曲线与 Max 基准相乘不能保证最坏工况。
-
-**ZVS 分析**按对称半桥计算，节点所需电荷为 `2 × N × Qoss(V) + C附加 × V`，N 为每侧并联数。正电流表示帮助本次换流。模型支持恒定或线性变化的电流，并检查死区内的反向情况。低压段缺失时默认只给下限。电荷满足条件仍需检查实际换流能量、驱动时序及 VDS / VGS 波形。计算值不能直接作为实机死区整定值。
-
-## 数据与导出
-
-- `data/` 存放导入的 PDF 副本、SQLite 参数记录、修订和曲线缓存。各页面工况保存在当前浏览器本地，切换端口可能看不到原输入。
-- 左侧删除按钮清除对应的库内记录、副本、缓存和当前浏览器工况。原始文件、`datasheets/` 中的样本和已导出文件保留。要恢复已删除的示例，请重新导入对应 PDF。
-- 参数可导出 HTML、Excel 和 JSON，曲线可导出 CSV，热设计与 ZVS 可导出计算记录 JSON。分享程序时建议使用原始压缩包，避免携带个人数据。
-
-## 验证与复现
-
-运行以下命令可重建报告，第三项另需 Node.js。请保留样本文件名和顺序。下载后用浏览器打开 HTML 文件即可查看完整表格和叠图。
-
-```powershell
-.\.venv\Scripts\python.exe validate.py
-.\.venv\Scripts\python.exe validate11.py
-.\.venv\Scripts\python.exe validate12.py
+```text
+0.2,0.001
+0.6,0.01
 ```
 
-| 报告 | V1.2 样本结果 |
+壳温设为 50 °C，上限设为 125 °C。保留内置波形、线性插值与默认温度系数，重复 2 次，点击「计算瞬态结温」。示例峰温约 53.83 °C，累计耗散约 42.68 mJ。这组支路只用于验证软件流程，不能当作所选器件的实际模型。
+
+**试用自动识别**可从厂商下载 [STP8NK80Z](https://www.st.com/resource/en/datasheet/stp8nk80z.pdf)、[IRF540](https://www.vishay.com/docs/91021/irf540.pdf) 或 [CSD19536KCS](https://www.ti.com/lit/ds/symlink/csd19536kcs.pdf)。上传后检查粉色路径、单脉冲分支、坐标、封装与 RθJC，确认后再试算。厂商更新版式可能改变结果。
+
+## 功能与边界
+
+| 模块 | 可以做什么 |
 | --- | --- |
-| [参数验证](验证报告.html) | 8 份手册提取 321 条记录，其中 57 条核心记录与人工基准逐行一致 |
-| [曲线验证](曲线验证报告.html) | 25 条原图曲线、16 条积分序列。原图抽查 50 个点，最大相对偏差约 2.48% |
-| [热设计与 ZVS 验证](热设计与ZVS验证报告.html) | 54 组热计算与 57 组换流计算经独立数值方法复算通过 |
+| 器件库 | PDF 导入、搜索与删除，参数来源定位、人工修订、HTML / Excel / JSON 导出 |
+| 曲线 | 矢量与栅格候选、手工标定、Coss / Qoss / Eoss 物理一致性检查 |
+| 工况与换流 | 热态导通、死区估算、非线性 Coss 半桥换流、工况约束提示 |
+| 对比与波形 | 多器件比较，导入 CSV 或 MAT 电气波形 |
+| 电热仿真 | 损耗分项或总能量法、Foster 网络、周期包络与任意功率输入、温度和功率 CSV |
 
-同一批手册也用于开发和校准。这些结果衡量样本读取与算法一致性，不代表对未知手册的准确率或硬件实测性能。
+同一批 232 份 PDF 中，V3.7 提取到 148 条 ZθJC 候选，146 条通过自动热网络筛查。覆盖率不代表准确率。软件假设单管固定壳温，未覆盖所有 SOA、安装条件和散热器动态。请依据手册和实测复核工程决策。
 
-## 代码结构
+## 数据与升级
 
-| 文件 | 用途 |
-| --- | --- |
-| `launcher.py` / `app.py` | 启动器、本地服务、SQLite 存储与导出 |
-| `parser.py` / `curves.py` | PDF 表格解析、曲线追踪与积分 |
-| `static/physics.js` / `static/design.js` | 热计算、换流模型与交互页面 |
-| `datasheets/` / `audit/` | 示例手册与界面截图 |
+- 新版使用 `data37/` 存储本地 PDF、SQLite 和计算缓存。关闭服务后备份整个目录。可用环境变量 `MOS_DATA` 指定独立位置。
+- 从 V1.2 升级时建议在新目录运行并重新导入个人 PDF。保留原来的 `data/` 和历史导出。浏览器中保存的工况可能随端口变化。
+- 删除器件会清理当前库中相应文件与缓存。原始 `datasheets/` 文件保持不变。首次导入完成后不会每次启动都恢复已删除示例。
+- 运行 `.\.venv\Scripts\python.exe smoke37.py` 可在临时库验证启动、8 份手册与瞬态示例。
 
-示例手册版权归相应制造商所有。第三方依赖遵循各自的许可证。
+示例 PDF 版权归各制造商。英文 OCR 数据来自 [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast)，许可见 [tessdata/LICENSE](tessdata/LICENSE)。其他依赖遵循各自的许可证。
