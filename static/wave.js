@@ -2,6 +2,7 @@
 function analyze3(t,i,v,g,threshold,limit,windowNs){
  const n=t.length
  if(n<2||[i,v,g].some(a=>a&&a.length!==n))throw Error('各通道长度须相同，至少两个采样点')
+ if([t,i,v,g].some(a=>a&&!a.every(Number.isFinite)))throw Error('采样值超出可计算范围')
  if(![threshold,limit,windowNs].every(Number.isFinite)||limit<0||windowNs<=0)throw Error('请检查阈值与积分窗口')
  let square=0,peak=0,energy=0,maxStep=0
  const events=[],sum=new Float64Array(n)
@@ -33,6 +34,7 @@ function analyze3(t,i,v,g,threshold,limit,windowNs){
   e.uJ=1e6*(cumulative(right)-cumulative(left))
  })
  const duration=t[n-1]-t[0],on=events.filter(e=>e.zvs!=null)
+ if(!Number.isFinite(square/duration)||!Number.isFinite(energy/duration))throw Error('计算溢出，请检查数据单位和范围')
  return {events,rms:Math.sqrt(square/duration),peak,watts:v?energy/duration:null,maxStep,ratio:on.length?100*on.filter(e=>e.zvs).length/on.length:null}
 }
 if(typeof module!=='undefined')module.exports=analyze3
@@ -52,17 +54,26 @@ function waveView(){
    if(!map.isConnected||e.target.files[0]!==file)return
    const choices=names.map((name,i)=>[i,name])
    const units=(id,title,labels)=>options3(id,title,labels.map((s,i)=>[10**(-3*i),s]))
-   map.innerHTML='<div class="fields">'+options3('tm','时间',choices)+units('tu','单位',['s','ms','μs','ns'])+options3('im','Id',choices)+units('iu','单位',['A','mA'])+options3('vm','Vds',[['','未选'],...choices])+options3('gm','Vgs',[['','未选'],...choices])+units('vu','两路电压',['V','mV'])+'</div><div class="fields">'+field3('th3','门极判据 / V',5)+field3('lim3','残压阈值 / V',5)+field3('win3','事件全窗 / ns',100)+'<button id="we3">导出事件 CSV</button></div>'
-   for(const [id,re,fallback] of [['tm',/^t($|\W)|time/i,0],['im',/^i($|\W)|id|current/i,1],['vm',/vds|v\(d/i,''],['gm',/vgs|v\(g/i,'']]){
+   map.innerHTML='<div class="fields">'+options3('tm','时间',choices)+units('tu','单位',['s','ms','μs','ns'])+options3('im','Id',choices)+units('iu','单位',['A','mA'])+options3('vm','Vds',[['','未选'],...choices])+options3('gm','Vgs',[['','未选'],...choices])+units('vu','Vds 单位',['V','mV'])+units('gu','Vgs 单位',['V','mV'])+'</div><div class="fields">'+field3('th3','门极判据 / V',5)+field3('lim3','残压阈值 / V',5)+field3('win3','事件全窗 / ns',100)+'<button id="we3">导出事件 CSV</button></div>'
+   for(const [id,re,fallback] of [['tm',/^t($|_|\W)|time/i,0],['im',/^i($|_|\W)|^i_?d|current/i,1],['vm',/v_?ds|v\(d/i,''],['gm',/v_?gs|v\(g/i,'']]){
     const j=names.findIndex(s=>re.test(s));$('#'+id).value=j<0?fallback:j
    }
+   const mapping={tm:['tu',['s','ms','us','ns']],im:['iu',['a','ma']],vm:['vu',['v','mv']],gm:['gu',['v','mv']]}
+   function detectUnits(id){
+    const [uid,us]=mapping[id]
+    const label=val3(id)===''?'':names[+val3(id)]
+    const suffix=label.toLowerCase().replace(/[µμ]/g,'u').match(/(?:^|[\s_(/\[])([a-z]+)\s*[\])]?\s*$/)?.[1]
+    $('#'+uid).selectedIndex=Math.max(0,us.indexOf(suffix))
+   }
+   for(const id of Object.keys(mapping))detectUnits(id)
+   map.insertAdjacentHTML('beforeend','<small>已按列名中的常用单位预选。未标明时默认 s、A、V，切换通道后请核对各单位。</small>')
    function calculate(){
     $('#we3').disabled=true
     try{
      const ids=['tm','im','vm','gm'].map(val3).filter(s=>s!=='')
      if(new Set(ids).size!==ids.length)throw Error('请给每个信号选择不同的列')
      const col=(id,u)=>val3(id)===''?null:columns[+val3(id)].map(x=>x*+val3(u))
-     const t=col('tm','tu'),i=col('im','iu'),v=col('vm','vu'),g=col('gm','vu')
+     const t=col('tm','tu'),i=col('im','iu'),v=col('vm','vu'),g=col('gm','gu')
      const a=analyze3(t,i,v,g,num3('th3'),num3('lim3'),num3('win3'))
      const cards=[['Id RMS','A',a.rms],['|Id| 峰值','A',a.peak],['平均 Vds·Id','W',a.watts],['低残压开通','%',a.ratio]]
      const labels=['时间 / μs','事件','Id / A','Vds / V','低残压','窗口 / μJ']
@@ -81,7 +92,7 @@ function waveView(){
      $('#we3').disabled=!rows.length;$('#we3').onclick=()=>download3('events',[labels,...rows])
     }catch(err){stats.textContent=err.message}
    }
-   map.oninput=calculate;calculate()
+   map.oninput=e=>{if(Object.hasOwn(mapping,e.target.id))detectUnits(e.target.id);calculate()};calculate()
   }catch(err){if(e.target.files[0]===file)map.textContent=err.message}
  }
 }

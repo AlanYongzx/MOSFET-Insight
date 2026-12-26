@@ -78,3 +78,4 @@ def transient(o,rc,tc,limit,curve,warn):
  peak=max(trace,key=lambda row:row[2])
  if peak[2]>=limit:warn.append('结温达到或超过上限，结果仅作越界诊断')
  return dict(trace=trace,energy=energy,mean=energy/(repeat*times[-1]),peak=peak[2],peakTime=peak[0],final=trace[-1][2],limit=limit,over=peak[2]>=limit,steps=steps,warnings=warn,rc=rc)
+

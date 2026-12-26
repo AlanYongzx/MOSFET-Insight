@@ -69,3 +69,4 @@ def fit(src,data,items):
     for c in candidates:c.pop('y')
     return dict(available=True,used=bool(use),model=best['model'] if use else '保留原图',candidates=candidates,
        tests=tests,refs=[k for k,u,z in refs],excluded=excluded,points=np.c_[x,out].tolist())
+

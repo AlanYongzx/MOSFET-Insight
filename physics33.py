@@ -49,7 +49,7 @@ def analyze(data,items):
     for item in items:
         k=item['k']
         if k not in units or item['u']!=units[k] or not (item['vals'][1] or 0)>0:continue
-        match=re.search(r'V\s*DS\s*=\s*(\d+(?:\.\d+)?)\s*V',item['c'],re.I)
+        match=re.search(r'V\s*(?:DS|DD)\s*=\s*(\d+(?:\.\d+)?)\s*V',item['c'],re.I)
         if not match or re.match(r'\s*(?:to|[-~–])',item['c'][match.end():],re.I):continue
         voltage=float(match[1]);ref=item['vals'][1]
         for s in direct[k]+(direct[C] if k!=C else []):

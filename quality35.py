@@ -61,3 +61,4 @@ def monte(doc,s,o):
         trials.append([a[k] for k in keys[:4]]+[float(row[4]),label,hit])
     return dict(count=n,seed=seed,counts=dict(outcomes),trials=trials,
       times=np.percentile(times,[5,50,95]).tolist() if times else [],held=outcomes['已到轨并保持']/n)
+

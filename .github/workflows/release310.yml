@@ -1,0 +1,24 @@
+name: Publish MOSFET Insight V3.10
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release310.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'AlanYongzx/MOSFET-Insight'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Package local Windows source and publish v3.10
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          git archive --format=zip -o MOSFET-Insight-V3.10-local.zip HEAD -- *.py static tessdata requirements.txt '启动V3.10.cmd' README.md CHANGELOG.md docs/validation310.html docs/release310.md
+          unzip -tq MOSFET-Insight-V3.10-local.zip
+          sha256sum MOSFET-Insight-V3.10-local.zip > SHA256SUMS.txt
+          gh release create v3.10 MOSFET-Insight-V3.10-local.zip SHA256SUMS.txt --target "$GITHUB_SHA" --latest --title 'MOSFET Insight V3.10 · SiC 自动识别与精密标定' --notes-file docs/release310.md

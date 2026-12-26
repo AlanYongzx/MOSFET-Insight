@@ -3,14 +3,21 @@ async function engineering(heat){
  const view=$('#view'),device=d
  view.innerHTML='<div class="panel empty">读取器件曲线…</div>'
  let data
- try{data=await api('/curves/'+device.id)}catch(e){view.textContent=e.message;return}
+ try{data=await curvesOrManual310(device.id)}catch(e){failure310(view,e.message);return}
  if(!view.isConnected)return
  const src=Physics.sources(device,data.series)
- if(heat&&(!src.thermal.length||!src.theta)){
-  view.innerHTML='<div class="panel empty">缺少匹配的温度曲线、基准电阻或结壳热阻，无法进行迭代。</div>';return
+ if(heat&&(!src.thermal.length||!src.theta||!Number.isFinite(src.tmax))){
+  view.innerHTML=`<div class="panel pad ux310"><h2>补齐热设计条件</h2>
+  ${src.thermal.length?'':`<p>需要覆盖 25 °C 的 RDS(on) 结温曲线。可标定绝对值（mΩ），或为归一化曲线补录同栅压的基准电阻（Typ 或 Max）。曲线备注写明栅压，例如 10 V，参数条件示例为 VGS=10V, TJ=25°C。请按原文填写。</p><button data-tab="7">标定温度曲线</button> <button data-need="RDS(on)">补录基准电阻</button>`}
+  ${Number.isFinite(src.tmax)?'':'<p>缺少最高结温，请按原表填写 Max。</p><button data-need="TJ">补录 TJ</button>'}
+  ${src.theta?'':'<p>请核对结壳热阻，填写 Typ 或 Max。</p><button data-need="RθJC">补录 RθJC</button>'}
+  <button data-tab="2">查看原始手册</button></div>`
+  view.querySelectorAll('[data-need]').forEach(btn=>btn.onclick=()=>entry310(null,false,btn.dataset.need))
+  return
  }
  const key=(heat?'heat-':'zvs-')+device.id
- const saved=JSON.parse(localStorage.getItem(key)||'null')
+ let saved=null
+ try{saved=JSON.parse(localStorage.getItem(key)||'null')}catch{toast('无法读取旧工况，已载入示例。')}
  const ex=heat?{model:'0',mode:'ambient',rms:8,ref:40,other:1,jc:src.theta,cs:.3,sa:4}:
  {source:src.charges.length?'0':'manual',spike:0,derate:100,bus:src.rating>=500?400:24,dead:150,reserve:20,current:2,slope:0,parallel:1,cp:30,fill:'strict',manual:'',low:''}
  let point={...ex,...saved},result
@@ -38,7 +45,10 @@ async function engineering(heat){
     visible('jc',!fixed);visible('cs',amb);visible('sa',amb)
     form.elements.ref.parentNode.firstChild.nodeValue=fixed?'指定结温 Tj / °C':amb?'环境温度 Ta / °C':'外壳温度 Tc / °C'
     $('#limits').textContent='手册 RθJC '+(src.jc.vals[2]!=null?'Max':'Typ')+' '+src.theta+' K/W · P.'+src.jc.p+'。最高结温 '+src.tmax+' °C。'+(m?'温度图 P.'+m.s.p+' / 图 '+m.s.fig+'。'+(m.base?'基准 P.'+m.base.p+' · '+m.base.c:''):'')
+    const pulse=device.items.filter(i=>i.k==='IDM'&&!i.conflict).map(i=>Math.abs(i.vals[2])).filter(x=>x>0)
+    const pulseAlert=pulse.length&&o.rms>Math.max(...pulse)
     result=Physics.heat(src,o)
+    if(pulseAlert)result.warning='电流有效值超过所列脉冲电流 IDM，计算仅供数学估算，请核对原表、脉宽和安全工作区。'
     const r=result
     out.innerHTML='<div class="between"><h2>稳态估算</h2><span class="badge">'+r.trace.length+' 次迭代收敛</span></div><div class="metrics12">'+box('结温 Tj',r.t,'°C')+box('热态导通损耗',r.p,'W')+box('热态 RDS(on)',r.r,'mΩ')+box('最高结温余量',r.margin,'°C')+'</div>'+
     chart12(r.trace.map((p,i)=>[i+1,p.next]),'迭代次数','Tj / °C')+
@@ -52,6 +62,7 @@ async function engineering(heat){
      out.querySelector('p').textContent='25 °C 基准 '+f(r.r25)+' mΩ，导通损耗 '+f(r.p25)+' W。芯片总损耗 '+f(r.total)+' W。指定结温下不求解散热路径。'
      out.querySelector(':scope > small').textContent='P导通 = Irms² × RDS(on)(Tj)。归一化曲线以 25 °C 重标定，基准和温度图的测试电流可能不同。'
     }
+    if(result.warning)out.insertAdjacentHTML('afterbegin','<p class="bad" role="alert">'+esc(result.warning)+'</p>')
    }else{
     const s=src.charges[o.source]?.s
     visible('manual',!s);visible('fill',s?.base>0);visible('low',s?.base>0&&o.fill==='known')
@@ -74,7 +85,9 @@ async function engineering(heat){
   const x=e.target
   if(x.name==='bus'){point.manual='';form.elements.manual.value=''}
   point[x.name]=x.type==='number'?(x.value===''?null:x.valueAsNumber):x.value
-  localStorage.setItem(key,JSON.stringify(point));$('#state').textContent='本机已保存';renderPoint()
+  try{localStorage.setItem(key,JSON.stringify(point));$('#state').textContent='本机已保存'}
+  catch{$('#state').textContent='存储不可用，工况未保存'}
+  renderPoint()
  }
  $('#example').onclick=()=>{localStorage.removeItem(key);engineering(heat)}
  $('#report').onclick=()=>{

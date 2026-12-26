@@ -2,6 +2,7 @@
 const sync=new BroadcastChannel('insight-library')
 function forget(id){
  for(const key of ['point-','heat-','zvs-'])localStorage.removeItem(key+id)
+ try{localStorage.removeItem(draftKey310(id))}catch{}
  chosen.delete(id);docs=docs.filter(o=>o.id!==id)
  modal.close();modal.replaceChildren()
  if(d?.id===id)select(docs[0]);else render()
@@ -29,24 +30,28 @@ async function curveView(){
  const area=$('#view')
  area.innerHTML='<div class="panel empty">正在从本地 PDF 追踪图线…</div>'
  let data
- try{data=await api('/curves/'+d.id)}catch(e){area.textContent=e.message;return}
+ try{data=await curvesOrManual310(d.id)}catch(e){failure310(area,e.message);return}
  if(!area.isConnected)return
  const suggestions=data.suggestions||[]
- const all=[...data.series,...suggestions,...data.estimates],keys=['RDS(on)','Coss','Qoss','Eoss']
- if(!all.length){area.innerHTML='<div class="panel pad"><h2>此版式尚未校准</h2><p>请进入「曲线标定」，选择图页并标记坐标范围与曲线锚点。</p></div>';pageHints31(area,data);physics33(area,data);return}
+ const extra=data.extra310||[],all=[...data.series,...suggestions,...data.estimates,...extra],keys=[...new Set(['RDS(on)','Coss','Qoss','Eoss',...extra.map(r=>r.k)])]
+ const preferred=all.find(r=>window.jump310&&r.custom===window.jump310)
+ window.jump310=null
+ if(!all.length){area.innerHTML='<div class="panel pad"><h2>此版式尚未校准</h2><p>请进入「曲线标定」，选择图页并标记坐标范围与曲线锚点。</p></div>';if(data.errors?.length)area.insertAdjacentHTML('beforeend','<p class="bad">'+esc(data.errors.join(' · '))+'</p>');pageHints31(area,data);if(!data.manualOnly)physics33(area,data);area.querySelector('h2').insertAdjacentHTML('afterend','<button data-tab="7">手动标定曲线</button>');return}
  area.innerHTML='<div class="panel"><div class="bar"><div id="kinds"></div><button id="csv">↓ 曲线 CSV</button></div><div class="plotBody"><div class="between"><select id="series"></select><button id="jump" class="compact"></button></div><div id="chart"></div><div class="readout"><label id="xname" for="x"></label><input id="x" type="number" step="any"><span>→</span><strong id="answer"></strong></div><p id="warning"></p><details class="proof" open><summary>原图核对与轨迹叠加</summary><div id="overlay"></div></details><div class="notice">自动图框、轴限与分支均需核对。图例遮挡与网格交叉处有插值，建议对照原图。只在已提取范围内读数，曲线不等于保证限值。</div></div></div><p>'+esc(data.errors.join(' · '))+'</p>'
  pageHints31(area,data)
- physics33(area,data)
- $('#csv').onclick=()=>csv(all)
+ if(!data.manualOnly)physics33(area,data)
+ else area.insertAdjacentHTML('afterbegin','<div class="ux310">自动结果暂不可用，已加载手动曲线。<button data-tab="7">继续标定</button></div>')
+ $('#csv').hidden=!all.some(v=>!v.xname);$('#csv').textContent='基础曲线 CSV';$('#csv').onclick=()=>csv(all.filter(v=>!v.xname))
  function pick(k){
-  $('#kinds').innerHTML=keys.map(z=>'<button data-kind="'+z+'" '+(!all.some(a=>a.k===z)?'disabled':'')+' class="'+(k==z?'primary':'')+'">'+z+'</button>').join('')
+  $('#kinds').innerHTML=keys.map(z=>'<button data-kind="'+z+'" '+(!all.some(a=>a.k===z)?'disabled':'')+' class="'+(k==z?'primary':'')+'">'+(z==='Custom'?'自定义':z)+'</button>').join('')
   const a=all.filter(r=>r.k===k)
-  $('#series').innerHTML=a.map((r,i)=>'<option value="'+i+'">'+'['+r.grade+'] '+curveName(r)+'　'+r.method+' · '+esc(r.note)+'</option>').join('')
+  $('#series').innerHTML=a.map((r,i)=>'<option value="'+i+'">'+'['+(r.grade||'标定')+'] '+esc(r.title||curveName(r))+'　'+r.method+' · '+esc(r.note)+'</option>').join('')
   $('#series').onchange=()=>plot(a[+$('#series').value],suggestions[a[+$('#series').value].parent]||all.find(x=>x.k==='Coss'&&x.custom===a[+$('#series').value].custom))
-  plot(a[0],suggestions[a[0].parent]||all.find(x=>x.k==='Coss'&&x.custom===a[0].custom))
+  $('#series').value=String(Math.max(0,a.indexOf(preferred)));$('#series').onchange()
  }
  $('#kinds').onclick=e=>{if(e.target.dataset.kind)pick(e.target.dataset.kind)}
- pick(all[0].k)
+ const requested=window.jumpKind310;window.jumpKind310=null
+ pick(preferred?.k||(all.some(r=>r.k===requested)?requested:all[0].k))
 }
 function relative(x,a,b,log){if(a===b)return .5;return log?Math.log(x/a)/Math.log(b/a):(x-a)/(b-a)}
 function overlay(r){
@@ -65,7 +70,15 @@ function overlay(r){
  $('#trace').onchange=e=>document.querySelectorAll('#overlay polyline,#overlay circle').forEach(el=>el.style.visibility=e.target.checked?'visible':'hidden')
 }
 function plot(r,currentCap,raw=false){
- $('#review35')?.remove();review35($('#series').parentElement,r,d.id)
+ $('#extraExport310')?.remove()
+ if(r.xname){
+  $('#chart').insertAdjacentHTML('beforebegin','<div class="tools3" id="extraExport310"><strong>'+esc(r.title)+'</strong><button id="csv310">导出 CSV</button><button id="xlsx310">导出 Excel</button><button id="editExtra310">返回标定</button></div>')
+  for(const format of ['csv','xlsx'])$('#'+format+'310').onclick=()=>{
+   const a=document.createElement('a');a.href='/extra310/'+d.id+'/'+r.custom+'/'+format;a.download='';a.click()
+  }
+  $('#editExtra310').onclick=()=>{window.reopen310=r.custom;tab=7;render()}
+ }
+ $('#review35')?.remove();if(!r.xname)review35($('#series').parentElement,r,d.id)
  $('#repair32')?.remove()
  if(r.raw){
   const source=r
@@ -81,7 +94,7 @@ function plot(r,currentCap,raw=false){
   $('#edit31').onclick=()=>review31(r)
  }
  const a=r.points,lo=a[0][0],hi=a.at(-1)[0],ys=a.map(p=>p[1]),min=Math.min(...ys),max=Math.max(...ys)
- const deg=r.k==='RDS(on)',xunit=deg?'°C':'V',xu=deg?(r.note.includes('壳温')?'TC / °C':'温度 / °C'):'VDS / V'
+ const deg=r.k==='RDS(on)',xunit=r.xunit||(deg?'°C':'V'),xu=r.xname?r.xname+' / '+xunit:deg?(r.note.includes('壳温')?'TC / °C':'温度 / °C'):'VDS / V'
  const logX=r.logs.includes('x'),logY=r.logs.includes('y')
  const xx=v=>76+752*relative(v,lo,hi,logX),yy=v=>259-223*relative(v,min,max,logY)
  const tick=(l,h,n,log)=>log?l*(h/l)**n:l+(h-l)*n
@@ -90,30 +103,57 @@ function plot(r,currentCap,raw=false){
   const x=tick(lo,hi,i/5,logX),y=tick(min,max,i/5,logY)
   grid+='<path d="M76 '+yy(y)+'H828M'+xx(x)+' 36V259" stroke="#dfebef"/><text x="66" y="'+(yy(y)+5)+'" text-anchor="end">'+(+y.toPrecision(4))+'</text><text x="'+xx(x)+'" y="280" text-anchor="middle">'+(+x.toPrecision(4))+'</text>'
  }
- $('#chart').innerHTML='<svg viewBox="0 0 880 312" role="img" aria-label="'+r.k+' 特性曲线"><text x="76" y="20">'+curveName(r)+' / '+r.unit+'</text>'+grid+'<polyline points="'+a.map(([x,y])=>xx(x)+','+yy(y)).join(' ')+'" stroke="#007d6c" stroke-width="2.8" fill="none"/><text x="450" y="307" text-anchor="middle">'+xu+'</text><g id="cross"><path fill="none" stroke="#397986" stroke-dasharray="4 3"/><circle fill="#007d6c" stroke="white" stroke-width="2" r="6"/></g></svg>'
+ $('#chart').innerHTML='<svg viewBox="0 0 880 312" role="img" aria-label="'+r.k+' 特性曲线"><text x="76" y="20">'+esc(r.yname||curveName(r))+' / '+esc(r.unit)+'</text>'+grid+'<polyline points="'+a.map(([x,y])=>xx(x)+','+yy(y)).join(' ')+'" stroke="#007d6c" stroke-width="2.8" fill="none"/><text x="450" y="307" text-anchor="middle">'+esc(xu)+'</text><g id="cross"><path fill="none" stroke="#397986" stroke-dasharray="4 3"/><circle fill="#007d6c" stroke="white" stroke-width="2" r="6"/></g></svg>'
  $('#jump').textContent='P. '+r.p+' · 图 '+r.fig+' ↗'
  $('#jump').onclick=()=>{page=r.p;tab=2;render()}
  $('#xname').textContent=xu
  const input=$('#x')
  input.min=lo;input.max=hi
  const fromC=r.base!=null
- $('#warning').textContent=(fromC?(r.base>0?'仅显示 '+fmt(r.base)+' V 起的区间增量，低压段未计入，不能当作总量。':'从 0 V 起按 Coss 分段线性积分估算。')+(r.k==='Qoss'?' ΔQ = ∫ Coss dV。':' ΔE = ∫ V Coss dV。')+' 下方核对积分所用的 Coss。':(r.method.startsWith('自动识别')?'候选线尚未进入工程计算。核对单位、曲线分支和条件后另存。':r.unit==='×'?'相对于 25 °C 的归一化倍数，不是 mΩ。':r.custom?'用户标定，请核对原图。':'直接读取厂家曲线。'))+'  范围 '+fmt(lo)+' – '+fmt(hi)+' '+xunit+'，共 '+a.length+' 点。'
+ $('#warning').textContent=(fromC?(r.base>0?'仅显示 '+fmt(r.base)+' V 起的区间增量，低压段未计入，不能当作总量。':'从 0 V 起按 Coss 分段线性积分估算。')+(r.k==='Qoss'?' ΔQ = ∫ Coss dV。':' ΔE = ∫ V Coss dV。')+' 下方核对积分所用的 Coss。':(r.method.startsWith('自动识别')?'候选线尚未进入工程计算。核对单位、曲线分支和条件后另存。':r.xname?'用户标定，仅供读数与导出。':r.unit==='×'?'相对于 25 °C 的归一化倍数，不是 mΩ。':r.custom?'用户标定，请核对原图。':'直接读取厂家曲线。'))+'  范围 '+fmt(lo)+' – '+fmt(hi)+' '+xunit+'，共 '+a.length+' 点。'
  overlay(fromC?currentCap:r)
  function read(){
   const v=input.valueAsNumber,ok=v>=lo&&v<=hi
   $('#cross').style.display=ok?'':'none'
   if(!ok){$('#answer').textContent='超出曲线范围';return}
   let j=1;while(j<a.length-1&&a[j][0]<v)j++
-  const [x0,y0]=a[j-1],[x1,y1]=a[j],q=y0+(y1-y0)*(v-x0)/(x1-x0)
-  $('#answer').textContent=curveName(r)+' ≈ '+(+q.toPrecision(4))+' '+r.unit
+  const [x0,y0]=a[j-1],[x1,y1]=a[j],q=r.xname?tick(y0,y1,relative(v,x0,x1,logX),logY):y0+(y1-y0)*(v-x0)/(x1-x0)
+  $('#answer').textContent=(r.yname||curveName(r))+' ≈ '+(+q.toPrecision(4))+' '+r.unit
   $('#cross path').setAttribute('d','M76 '+yy(q)+'H'+xx(v)+'V259')
   $('#cross circle').setAttribute('cx',xx(v));$('#cross circle').setAttribute('cy',yy(q))
  }
- input.oninput=read;input.value=deg?25:Math.round((hi+lo)/2);read()
+ input.oninput=read;input.value=r.xname?tick(lo,hi,.5,logX):deg?25:Math.round((hi+lo)/2);read()
  const svg=$('#chart svg')
- svg.onpointermove=svg.onclick=e=>{
-  const u=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse()).x
-  if(u>=76&&u<=828){input.value=fmt(tick(lo,hi,(u-76)/752,logX));read()}
+ const dot=svg.querySelector('#cross circle')
+ const local=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse())
+ svg.style.cssText='cursor:grab;touch-action:pan-y;user-select:none'
+ svg.insertAdjacentHTML('beforeend','<text x="828" y="20" text-anchor="end">按住拖动读数 · 松开固定</text>')
+ let drag=null
+ svg.onpointerdown=e=>{
+  if(drag||!e.isPrimary||e.button!==0)return
+  const {x,y}=local(e)
+  const dx=x-dot.cx.baseVal.value,dy=y-dot.cy.baseVal.value
+  const near=dot.parentNode.style.display!=='none'&&Math.hypot(dx,dy)<=14
+  if(!near&&(x<76||x>828||y<36||y>259))return
+  svg.setPointerCapture(e.pointerId)
+  drag={id:e.pointerId,start:e.clientX,offset:near?dx:0,moved:false}
+  svg.style.cursor='grabbing'
+ }
+ function release(e){
+  if(drag?.id!==e.pointerId)return
+  drag=null
+  svg.style.cursor='grab'
+  if(svg.hasPointerCapture(e.pointerId))svg.releasePointerCapture(e.pointerId)
+ }
+ svg.onpointerup=svg.onpointercancel=svg.onlostpointercapture=release
+ svg.onpointermove=e=>{
+  if(drag?.id!==e.pointerId)return
+  if(!(e.buttons&1))return release(e)
+  if(!drag.moved&&Math.abs(e.clientX-drag.start)<3)return
+  drag.moved=true
+  const f=(local(e).x-drag.offset-76)/752
+  input.value=f<=0?lo:f>=1?hi:Math.min(hi,Math.max(lo,+fmt(tick(lo,hi,f,logX))))
+  read()
  }
 }
 
@@ -139,7 +179,7 @@ function review31(r){
   used.add(col);xy.push([X,Y])
  })
  window.pending31={xy,kind:r.k+'|'+r.unit,logs:r.logs,p:r.p,source:r,
-  note:r.note.includes('壳温')?'壳温 TC · 请核对':'',axes:[r.k==='RDS(on)'?a:Math.max(a,0),z,Math.max(m,0),n]}
+  note:r.note.includes('壳温')?'壳温 TC · 请核对':r.k==='RDS(on)'?r.note:'',axes:[r.k==='RDS(on)'?a:Math.max(a,0),z,Math.max(m,0),n]}
  tab=7;render()
 }
 function physics33(area,data){
@@ -148,8 +188,8 @@ function physics33(area,data){
  const heads=['校验','来源','VDS / V','计算或读图','参考','单位','终点偏差','峰值偏差','提示']
  const flags=checks.filter(c=>c.flag).length
  const chart=checks.filter(c=>c.samples)
- const labels=['Coss','Qoss','Eoss'].map(k=>[k,counts[k]]).map(([k,v])=>k+' '+(v?'原图轨迹 × '+v:data.estimates.some(s=>s.k===k)?'仅积分':'未检出')).join('　')
- area.insertAdjacentHTML('afterbegin','<section class="panel lab" id="phys33"><div class="between"><h2>输出特性校验</h2><button data-tab="9">低压重建与换流 ↗</button><button id="export33">↓ 校验 CSV</button></div><p>'+labels+'</p><details '+(flags?'open':'')+'><summary class="'+(flags?'bad':'')+'">'+(checks.length?checks.length+' 项对照 · '+flags+' 项偏差超 15%':'缺少独立参考或重叠区间，无法校验')+'</summary><div style="overflow:auto"><table style="white-space:nowrap"><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map((r,i)=>'<tr class="'+(checks[i].flag?'bad':'')+'">'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div><div id="pair33"></div><p>ΔQ = ∫ C dV　·　ΔE = ∫ V C dV = ∫ V dQ。只比较原图共同电压区间内的增量。峰值偏差按参考总增量归一化。15% 为复核提示，工况可能不同，请对照原图。积分曲线与用户另存曲线不作为独立参考。</p></details></section>')
+ const labels=['Coss','Qoss','Eoss'].map(k=>[k,counts[k]]).map(([k,v])=>k+' '+(v?'原图轨迹 × '+v:data.estimates.some(s=>s.k===k)?'仅积分':d.items.some(i=>i.k===k)?'有表值，未提取曲线':'未提取曲线')).join('　')
+ area.insertAdjacentHTML('afterbegin','<section class="panel lab" id="phys33"><div class="between"><h2>输出特性校验</h2><button data-tab="9">低压重建与换流 ↗</button><button id="export33">↓ 校验 CSV</button></div><p>'+labels+'</p><details '+(flags?'open':'')+'><summary class="'+(flags?'bad':'')+'">'+(checks.length?checks.length+' 项对照 · '+flags+' 项偏差超 15%':'没有可对照的曲线或同工况表值。可在曲线标定中补充原图轨迹。')+'</summary><div style="overflow:auto"><table style="white-space:nowrap"><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map((r,i)=>'<tr class="'+(checks[i].flag?'bad':'')+'">'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div><div id="pair33"></div><p>ΔQ = ∫ C dV　·　ΔE = ∫ V C dV = ∫ V dQ。只比较原图共同电压区间内的增量。峰值偏差按参考总增量归一化。15% 为复核提示，工况可能不同，请对照原图。积分曲线与用户另存曲线不作为独立参考。</p></details></section>')
  $('#export33').disabled=!checks.length
  $('#export33').onclick=()=>download3(d.name+'-physics',[heads,...rows,[],['校验','VDS / V','积分增量','参考增量','单位'],...chart.flatMap(c=>c.samples.map(a=>[c.test,...a,c.unit]))])
  if(!chart.length)return

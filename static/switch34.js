@@ -17,7 +17,7 @@ async function switchView34(){
  const area=$('#view'),device=d
  area.innerHTML='<div class="panel lab">读取 Coss 轨迹与诊断…</div>'
  let data
- try{data=await api('/curves/'+device.id)}catch(e){area.textContent=e.message;return}
+ try{data=await curvesOrManual310(device.id)}catch(e){failure310(area,e.message);return}
  if(!area.isConnected)return
  const src=[...data.series,...data.suggestions].filter(s=>s.k==='Coss'&&s.unit==='pF')
  if(!src.length){

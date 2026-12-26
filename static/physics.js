@@ -13,7 +13,7 @@ const Physics=(()=>{
   return a[l][1]+(x-a[l][0])*(a[h][1]-a[l][1])/(a[h][0]-a[l][0])
  }
  function sources(d,series){
-  const find=k=>d.items.find(r=>r.k===k)
+  const find=k=>d.items.find(r=>r.k===k&&Number.isFinite(r.vals[k==='VDSS'?0:2]))||d.items.find(r=>r.k===k)
   const thermal=[]
   for(const s of series.filter(r=>r.k==='RDS(on)'&&!r.note.includes('壳温'))){
    if(s.points[0][0]>25||s.points.at(-1)[0]<25)continue
@@ -24,7 +24,7 @@ const Physics=(()=>{
    const gate=Number(s.note.match(/([\d.]+)\s*V\b/)?.[1])
    for(const r of d.items.filter(r=>r.k==='RDS(on)'&&(!r.conflict||r.original))){
     const c=r.c.replace(/\s+/g,'').toUpperCase()
-    if(!/T[JC]=25°C/.test(c)||Number(c.match(/VGS=([\d.]+)V/)?.[1])!==gate)continue
+    if(!/T(?:V?J|C)=25(?:\.0+)?°C/.test(c)||Number(c.match(/VGS(?:\(ON\))?=([\d.]+)V/)?.[1])!==gate)continue
     for(const j of [1,2])if(r.vals[j]>0)thermal.push({s,r25:r.vals[j],base:r, label:s.note+' · '+(j===1?'Typ':'Max')+' '+r.vals[j]+' mΩ'})
    }
   }
@@ -102,3 +102,4 @@ const Physics=(()=>{
  return {sources,heat,zvs,interp}
 })()
 if(typeof module!=='undefined')module.exports=Physics
+

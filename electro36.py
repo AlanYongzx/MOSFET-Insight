@@ -121,3 +121,5 @@ def solve(o,src):
     b=np.exp(-u/tau)
     trace.append([(ton+u)*1000,tc+sum(hi*b)*power,tc+sum(R*a*b)*power])
  return dict(parts=parts,power=power,driver=pg*(1-share),mean=power*D,peak=peak,minimum=float(tc+sum(lo)*power),active=temp,average=float(tc+sum(R)*power*D),trace=trace,rc=[] if mode=='dc' else rc,limit=limit,over=peak>=limit,iterations=i+1,gain=avg*slope,warnings=warn)
+
+

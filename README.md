@@ -1,57 +1,33 @@
-# MOSFET Insight · V3.7
+# MOSFET Insight V3.10
 
-本地运行的 MOSFET 数据手册分析工具。上传 PDF，核对参数与曲线，比较候选器件，再用自己的功率波形估算结温。界面与计算服务运行在本机，无需云端模型或 API 密钥。
+在本机读取 MOSFET 数据手册，核对参数和曲线，比较器件并估算损耗、结温与换流条件。
 
-[更新记录](CHANGELOG.md) · [电热分析指南](docs/ELECTROTHERMAL.md) · [验证与复现](docs/VALIDATION.md) · [功率波形示例](waveforms/power37.csv)
-
-![STP8NK80Z 的两周期功率与结温示例，壳温 60 °C](audit/pulseui.png)
+[下载 V3.10 源码与示例](https://github.com/AlanYongzx/MOSFET-Insight/archive/refs/heads/main.zip) · [更新记录](CHANGELOG.md) · [识别验证报告](docs/validation310.html)
 
 ## Windows 快速启动
 
-使用 64 位 Python 3.14。在可写目录解压 [main 源码](https://github.com/AlanYongzx/MOSFET-Insight/archive/refs/heads/main.zip)，双击 **启动V3.7.cmd**。首次安装依赖需要网络。也可以在项目根目录执行以下 PowerShell 命令。
+1. 安装 Python 3.14 x64 和 Python 启动器 `py`，将压缩包完整解压到可写目录。
+2. 双击 `启动V3.10.cmd`，首次联网安装依赖。保留命令窗口，浏览器打开 [本地系统](http://127.0.0.1:8322/)。
+3. 上传 PDF。源码中的 `datasheets/` 提供 8 份示例，可自行导入。轻量本地包不含 PDF。
+4. 关闭服务请在命令窗口按 Ctrl+C。若已启动其他副本，请先关闭旧服务。
 
-```powershell
-py -3.14 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe launcher.py
-```
+也可在安装依赖后运行 `python start3.py`。使用 `python launcher.py` 可在首次启动时自动导入示例，端口占用时请使用窗口打印的地址。用 `python smoke310.py` 在临时库测试 8 份示例、导出与瞬态热算例。
 
-浏览器自动打开。默认地址为 http://127.0.0.1:8037/ ，端口占用时依次尝试到 8056，以控制台地址为准。保持窗口运行，按 Ctrl+C 退出。使用 `launcher.py --quiet` 可关闭自动打开浏览器的行为。
+## 从识别到复核
 
-**本次发布提供 V3.7 源码。** 历史 [v1.2](https://github.com/AlanYongzx/MOSFET-Insight/tree/v1.2) 的可执行文件仍属于旧版。不要用旧版数据库覆盖新版目录。
+- 在参数明细中查看 VDSS、ID、IDM、RDS(on)、Qg 和输出特性。点「重新识别」补齐缺项，原记录和已保存标定保留。图片表格读数逐项核对后才参与计算。
+- 从候选进入原页，检查坐标类型、量程、单位、图例和工况。无法自动提取时，手动选页、框图、标轴、描点、预览并另存。支持输出特性、转移特性与自定义曲线。
+- 在特性曲线中查看 Coss、Qoss 和 Eoss 交叉校验。积分估算受可用电压范围限制，缺少独立参考时无法确认精度。
+- 可比较多款器件、导入 CSV 或 MAT 波形、估算热态损耗、ZVS 电流及死区、使用 Foster 热网络模拟功率脉冲。支持 HTML、Excel、JSON 和曲线 CSV 导出。
 
-## 第一次试用
+## 验证与边界
 
-首次启动导入 [8 份 PDF](datasheets/)。可先查看参数页码、测试条件、曲线标定和器件对比。公开样本与 232 份回归测试库范围不同，随附的 8 份均未提取到自动 ZθJC 候选。
+英飞凌 SiC 留出组首次检出 195/207，修复后为 207/207。跨厂商组检出 183/232。检出指至少一类输出曲线有直接轨迹或候选。下载后用浏览器打开 `docs/validation310.html` 可按型号检索复测记录。详见[版本说明](docs/release310.md)。
 
-**不需要额外 PDF 就能运行瞬态示例。** 任选一款器件，进入「电热仿真」，将热模型改为「手工 Foster 网络」，粘贴以下两行演示参数。每行依次为热阻 K/W 和时间常数 s。
-
-```text
-0.2,0.001
-0.6,0.01
-```
-
-壳温设为 50 °C，上限设为 125 °C。保留内置波形、线性插值与默认温度系数，重复 2 次，点击「计算瞬态结温」。示例峰温约 53.83 °C，累计耗散约 42.68 mJ。这组支路只用于验证软件流程，不能当作所选器件的实际模型。
-
-**试用自动识别**可从厂商下载 [STP8NK80Z](https://www.st.com/resource/en/datasheet/stp8nk80z.pdf)、[IRF540](https://www.vishay.com/docs/91021/irf540.pdf) 或 [CSD19536KCS](https://www.ti.com/lit/ds/symlink/csd19536kcs.pdf)。上传后检查粉色路径、单脉冲分支、坐标、封装与 RθJC，确认后再试算。厂商更新版式可能改变结果。
-
-## 功能与边界
-
-| 模块 | 可以做什么 |
-| --- | --- |
-| 器件库 | PDF 导入、搜索与删除，参数来源定位、人工修订、HTML / Excel / JSON 导出 |
-| 曲线 | 矢量与栅格候选、手工标定、Coss / Qoss / Eoss 物理一致性检查 |
-| 工况与换流 | 热态导通、死区估算、非线性 Coss 半桥换流、工况约束提示 |
-| 对比与波形 | 多器件比较，导入 CSV 或 MAT 电气波形 |
-| 电热仿真 | 损耗分项或总能量法、Foster 网络、周期包络与任意功率输入、温度和功率 CSV |
-
-同一批 232 份 PDF 中，V3.7 提取到 148 条 ZθJC 候选，146 条通过自动热网络筛查。覆盖率不代表准确率。软件假设单管固定壳温，未覆盖所有 SOA、安装条件和散热器动态。请依据手册和实测复核工程决策。
+原图读数、积分和热模型均需在真实工况下复核。IDM 不能单独确定允许过流，需结合 SOA、脉宽、散热与保护。软件结果不能替代样机验证。
 
 ## 数据与升级
 
-- 新版使用 `data37/` 存储本地 PDF、SQLite 和计算缓存。关闭服务后备份整个目录。可用环境变量 `MOS_DATA` 指定独立位置。
-- 从 V1.2 升级时建议在新目录运行并重新导入个人 PDF。保留原来的 `data/` 和历史导出。浏览器中保存的工况可能随端口变化。
-- 删除器件会清理当前库中相应文件与缓存。原始 `datasheets/` 文件保持不变。首次导入完成后不会每次启动都恢复已删除示例。
-- 运行 `.\.venv\Scripts\python.exe smoke37.py` 可在临时库验证启动、8 份手册与瞬态示例。
+默认库为 `data310/`。备份时关闭服务并复制整个目录。可用 `MOS_DATA` 指定独立目录。升级请保留原库，在新目录重新导入 PDF。浏览器草稿与设置随地址和端口隔离，请提前保存。不会自动迁移旧版本数据库。
 
 示例 PDF 版权归各制造商。英文 OCR 数据来自 [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast)，许可见 [tessdata/LICENSE](tessdata/LICENSE)。其他依赖遵循各自的许可证。

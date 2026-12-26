@@ -104,3 +104,4 @@ def simulate(s,o):
             r=solve(*variants[j],*args,detail=False)
             main['scenarios'].append({k:r[k] for k in ('required','hit','hold','status')})
     return main
+

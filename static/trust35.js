@@ -15,6 +15,7 @@ function review35(area,obj,id){
  area.appendChild(b)
 }
 async function evidence35(){
+ const updateRecognition=recognition310(d)
  const area=$('#view'),device=d
  area.insertAdjacentHTML('beforeend',`<details class="panel lab" id="evidence35"><summary>可信度说明 · 修订记录与工况迁移</summary>
  <p>${Object.entries(gradeNames35).map(([g,s])=>grade35(g)+s).join('　')}</p>
@@ -38,10 +39,11 @@ async function evidence35(){
  try{
   const [a,h]=await Promise.all([api('/curves/'+device.id),api('/history/'+device.id)])
   if(!area.isConnected||!$('#versions35')||d!==device)return
+  updateRecognition(a)
   device.grades=a.grades
   $('#versions35').innerHTML=`<p>数据库 V${h.schema/10} · 参数版本 ${h.version} · ${h.migration.length} 条迁移记录 · ${h.changes.length} 条修订</p>`+h.changes.map(x=>`<p>${esc(x.at)} UTC　${esc(x.previous.k)}　修订前 ${esc(x.previous.vals.join(' / '))} ${esc(x.previous.u)}</p>`).join('')
   $('#q')?.oninput()
- }catch(e){toast(e.message)}
+ }catch(e){if(area.isConnected){updateRecognition({manualOnly:true});toast(e.message)}}
 }
 const show35=(n,unit='')=>n==null?'未取得':fmt(n)+unit
 function safety35(info,limits){
@@ -84,3 +86,4 @@ function analysis35(box,r,o){
  ${Object.entries(m.counts).map(([name,n])=>`<div><span>${esc(name)}</span><meter min="0" max="${m.count}" value="${n}"></meter><b>${n}</b></div>`).join('')}
  <p>到轨时间 P5 / P50 / P95　${m.times.length?m.times.map(fmt).join(' / ')+' ns':'—'}　·　仅统计可到轨且未越限样本</p></div>`)
 }
+

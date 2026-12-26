@@ -160,3 +160,4 @@ def bitmap_cap(pg):
         return dict(k='Coss',unit='pF',p=pg.number+1,fig='候选',method='自动识别 · 电容像素',
              note='待确认 · 三分支 · 核对 pF 与 V',calibration='OCR',support=support,changes=flags,
              box=[i/S for i in box],size=list(pg.rect)[2:],axes=[0,float(z),0,float(n)],logs='',points=line(fixed),raw=line(y))
+

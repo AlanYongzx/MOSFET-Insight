@@ -9,10 +9,11 @@ from waitress import serve
 
 app=Flask(__name__)
 app.config.update(MAX_CONTENT_LENGTH=40*1024**2,TRUSTED_HOSTS=['127.0.0.1','localhost'])
-root=Path(os.environ.get('MOS_DATA',Path(__file__).parent/'data37'))
+root=Path(os.environ.get('MOS_DATA',Path(__file__).parent/'data310'))
 root.mkdir(exist_ok=True)
 def db():return sqlite3.connect(root/'devices.sqlite',timeout=12)
 with db() as c:
+ c.execute('create table if not exists corrections38(id text,side text,payload text,primary key(id,side))')
  c.execute('create table if not exists thermal36(id text primary key,payload text)')
  c.execute('create table if not exists custom(n integer primary key autoincrement,id text,cfg text,result text)')
  c.execute('create table if not exists curves(id text primary key, payload text)')
@@ -20,8 +21,8 @@ with db() as c:
  c.execute('create table if not exists reviewed(id text,stamp text,at text default CURRENT_TIMESTAMP,primary key(id,stamp))')
  c.execute('create table if not exists revisions(id text,n integer,version integer,before text,at text default CURRENT_TIMESTAMP)')
  c.execute('create table if not exists migrated(source text,id text,tag text,at text default CURRENT_TIMESTAMP,primary key(source,id,tag))')
- if c.execute('pragma user_version').fetchone()[0]>37:raise RuntimeError('数据库来自更高版本')
- c.execute('pragma user_version=37')
+ if c.execute('pragma user_version').fetchone()[0]>310:raise RuntimeError('数据库来自更高版本')
+ c.execute('pragma user_version=310')
 def get(key):
  with db() as c:r=c.execute('select payload,version from docs where id=?',(key,)).fetchone()
  if not r:abort(404)
@@ -32,7 +33,11 @@ def ingest_locked(b,filename=""):
  key=hashlib.sha256(b).hexdigest()
  with db() as c:
   if c.execute('select 1 from docs where id=?',(key,)).fetchone():return get(key),True
-  d=parse(b,filename)
+  try:d=parse(b,filename)
+  except Exception:
+   app.logger.exception('Automatic extraction failed')
+   from manual310 import readable
+   d=readable(b,key,filename)
   (root/(key+'.pdf')).write_bytes(b)
   c.execute('insert or ignore into docs(id,payload) values (?,?)',(key,json.dumps(d)))
  return get(key),False
@@ -59,6 +64,26 @@ def upload():
   return {'device':d,'duplicate':old}
  except ValueError as e:return {'error':str(e)},422
  except (RuntimeError,IndexError,pdf.FileDataError):return {'error':'PDF 损坏或版式不支持'},422
+@app.get('/manual310')
+def entry_fields():
+ from parser import spec
+ return jsonify(spec)
+
+@app.route('/manual310/<key>',methods=['GET','POST'])
+def manual_entry(key):
+ from manual310 import update,saved
+ with library_lock,db() as c:
+  d=get(key)
+  if request.method=='GET':return saved(c,key)
+  o=request.get_json()
+  if not isinstance(o,dict) or o.get('version')!=d['version']:return {'error':'器件记录已更新，请刷新后再补录'},409
+  try:update(d,o)
+  except (ValueError,TypeError,KeyError,AttributeError) as err:return {'error':str(err) if isinstance(err,ValueError) else '补录内容不完整'},422
+  if not c.execute('update docs set payload=?,version=version+1 where id=? and version=?',(json.dumps(d),key,d['version'])).rowcount:return {'error':'数据已更新，请刷新'},409
+  c.execute('delete from curves where id=?',(key,))
+  d['version']+=1
+  return d
+
 @app.post('/api/<key>/<int:n>')
 def change(key,n):
  d=get(key);r=request.json
@@ -78,22 +103,55 @@ def change(key,n):
   item.update(vals=vs,c=note)
  with db() as c:
   if not c.execute('update docs set payload=?, version=version+1 where id=? and version=?',(json.dumps(d),key,r.get('version'))).rowcount:return {'error':'数据已更新，请刷新页面'},409
+  c.execute('delete from curves where id=?',(key,))
   c.execute('insert into revisions(id,n,version,before) values (?,?,?,?)',(key,n,d['version'],before))
  return get(key)
+@app.post('/refresh310/<key>')
+def refresh310(key):
+ # Reprocess without renumbering existing parameter rows or touching annotations.
+ with library_lock,db() as c:
+  d=get(key)
+  if (request.get_json(silent=True) or {}).get('version')!=d['version']:return {'error':'版本已变更，请刷新后重试'},409
+  try:
+   blob=(root/(key+'.pdf')).read_bytes()
+   if hashlib.sha256(blob).hexdigest()!=key:raise ValueError('PDF 内容已变更')
+   fresh=parse(blob)
+  except Exception:
+   app.logger.exception('Reparse failed')
+   return {'error':'原始 PDF 无法重新解析。已保留现有记录，可使用手动补录。'},422
+  seen={r['k'] for r in d['items']}
+  delta=[r for r in fresh['items'] if r['k'] not in seen]
+  d['items'].extend(delta)
+  d['ocrRows']=fresh.get('ocrRows',[])
+  if d['name'].startswith('PDF-') and not fresh['name'].startswith('PDF-'):d['name']=fresh['name']
+  for field in ('brand','tech','pkg'):
+   if d.get(field) in ('待确认','—',''):d[field]=fresh[field]
+  version=d.pop('version')
+  if not c.execute('update docs set payload=?,version=version+1 where id=? and version=?',(json.dumps(d),key,version)).rowcount:return {'error':'版本已变更，请刷新后重试'},409
+  c.execute('delete from curves where id=?',(key,))
+  d['version']=version+1
+  return {'device':d,'added':len(delta)}
+
 @app.get('/curves/<key>')
 def curves(key):
  with library_lock,db() as c:
   d=get(key)
   r=c.execute('select payload from curves where id=?',(key,)).fetchone()
+  if r and d.get('tech')=='SiC' and json.loads(r[0]).get('sicVersion')!=9:r=None
   if r:data=json.loads(r[0])
-  else:data=extract(root/(key+'.pdf'),d['name'])
+  else:
+   try:data=extract(root/(key+'.pdf'),d['name'],d['items'])
+   except Exception:
+    app.logger.exception('Curve detection failed')
+    from manual310 import saved
+    return saved(c,key)
   if not r:c.execute('insert or replace into curves values (?,?)',(key,json.dumps(data,allow_nan=False)))
   from autoplot import verify
   verify(data.get('suggestions',[]),d['items'])
-  data['custom']=[]
+  data['custom']=[];data['extra310']=[]
   for n,cfg,res in c.execute('select n,cfg,result from custom where id=? order by n',(key,)):
    data['custom'].append(dict(n=n,cfg=json.loads(cfg)))
-   data['series'].extend(dict(s,custom=n) for s in json.loads(res))
+   for s in json.loads(res):data['extra310' if 'xname' in s else 'series'].append(dict(s,custom=n))
   from physics33 import analyze
   data.update(analyze(data,d["items"]))
   from rebuild34 import describe
@@ -117,7 +175,7 @@ def attestation(key):
 def history(key):
  d=get(key)
  with db() as c:
-  return dict(schema=37,version=d['version'],changes=[dict(index=i,version=v,previous=json.loads(z),at=t)
+  return dict(schema=38,version=d['version'],changes=[dict(index=i,version=v,previous=json.loads(z),at=t)
      for i,v,z,t in c.execute('select n,version,before,at from revisions where id=? order by rowid desc',(key,))],
      migration=list(c.execute('select source,tag,at from migrated where id=?',(key,))))
 
@@ -129,29 +187,71 @@ def fitting(key,index):
  try:return fit(sources(data)[index],data,get(key)['items'])
  except (ValueError,IndexError,ArithmeticError):return {'error':'缺少可拟合的有效轨迹'},422
 
+@app.get('/frames39/<key>/<int:p>')
+@app.get('/frames38/<key>/<int:p>')
+def frames38(key,p):
+ from semantic39 import analyze as frames,convert
+ with library_lock:
+  get(key)
+  with lock,pdf.open(root/(key+'.pdf')) as doc:
+   if not 1<=p<=len(doc):return {'error':'页码无效'},400
+   found=frames(doc[p-1])
+  with db() as c:
+   row=c.execute('select payload from thermal36 where id=?',(key,)).fetchone()
+  if row:
+   cached=json.loads(row[0])
+   for name in ('curve','jaCurve'):
+    z=cached.get(name)
+    if not z or z['page']!=p:continue
+    l,t,r,b=z['box'];w,h=z['size']
+    xy=[[l/w,b/h],[r/w,t/h]]
+    for frame in found:
+     if max(abs(x-y) for a,b0 in zip(xy,frame['xy']) for x,y in zip(a,b0))<.012:
+      frame.update(axes=z['axes'],logs='xy',x='t',y='ZJC' if name=='curve' else 'ZJA',unit='×' if z['normalized'] else 'K/W',legend=[],flags=['核对热边界与单脉冲'],via='热图候选 · 秒');break
+    else:found.append(dict(xy=xy,axes=z['axes'],logs='xy',x='t',y='ZJC' if name=='curve' else 'ZJA',unit='×' if z['normalized'] else 'K/W',legend=[],flags=['核对热边界与单脉冲'],via='热图候选 · 秒'))
+  return {'frames':[convert(f) for f in found]}
+
 @app.route('/thermal/<key>',methods=['GET','POST'])
 def thermal36(key):
- from zth37 import scan37
+ from thermal38 import scan38
  from electro36 import fit,params,solve
  with library_lock,db() as c:
   d=get(key)
   row=c.execute('select payload from thermal36 where id=?',(key,)).fetchone()
-  if row and json.loads(row[0]).get('schema')==3704:data=json.loads(row[0])
+  if row and json.loads(row[0]).get('schema')==3806:data=json.loads(row[0])
   else:
-   with lock,pdf.open(root/(key+'.pdf')) as doc:data=scan37(doc,d['brand'],d['name'])
-   data['schema']=3704
-   if data['curve']:
-    try:data['fit']=fit(data['curve'])
-    except (ValueError,RuntimeError):data['fit']=None
-   c.execute('insert or replace into thermal36 values (?,?)',(key,json.dumps(data,allow_nan=False)))
+   try:
+    with lock,pdf.open(root/(key+'.pdf')) as doc:data=scan38(doc,d['brand'],d['name'],params(d))
+    data['schema']=3806
+    c.execute('insert or replace into thermal36 values (?,?)',(key,json.dumps(data,allow_nan=False)))
+   except Exception:
+    app.logger.exception('Thermal scan failed')
+    data=dict(curve=None,jaCurve=None,ref=None,fit=None,diagnosis=['自动识别未完成，可手动标定单脉冲 Zth'])
   data['params']=params(d)
   if data['ref'] and 'jc' not in data['params']:data['params']['jc']=data['ref']
-  data['version']=d['version']
+  side=request.args.get('boundary','JC')
+  if side not in ('JA','JC'):return {'error':'热边界无效'},400
+  data.update(version=d['version'],boundary=side,available=[k for k,z in [('JC',data['curve']),('JA',data['jaCurve'])] if z])
+  if side=='JA':
+   data.update(ref=None,curve=data['jaCurve'],fit=data.get('jaFit'))
+   data['params'].pop('jc',None)
+  row=c.execute('select payload from corrections38 where id=? and side=?',(key,side)).fetchone()
+  if row:data.update(json.loads(row[0]),corrected=True)
+  data['stamp']=hashlib.sha256(json.dumps(data['curve'],sort_keys=True).encode()).hexdigest()[:20]
   if request.method=='GET':return data
   o=request.get_json()
   if not isinstance(o,dict) or o.get('version')!=d['version']:return {'error':'器件数据已变化，请刷新'},409
-  try:return solve(o,data)
-  except (ValueError,OverflowError) as e:return {'error':str(e)},400
+  if (data.get('corrected') or 'stamp' in o) and o.get('stamp')!=data['stamp']:return {'error':'标定已变更，请刷新'},409
+  if side=='JA':
+   if not isinstance(o.get('board'),str) or not o['board'].strip() or o.get('mount') is not True or o.get('ta')==None or o.get('ja')==None:return {'error':'请填写环境温度、RθJA 与 PCB 条件，并确认安装边界'},400
+   if type(o['ja']) not in (int,float) or not 0<o['ja']<=500:return {'error':'RθJA 超出范围'},400
+   o=dict(o,tc=o['ta'],jc=o['ja'])
+  try:
+   ans=solve(o,data)
+   ans['boundary']=side
+   if side=='JA':ans.update(board=o['board'][:300],ta=o['ta'],ja=o['ja'])
+   return ans
+  except (ValueError,OverflowError) as e:return {'error':str(e).replace('壳温','边界温度').replace('θJC','θ'+side)},400
 
 @app.post('/switch/<key>')
 def switching(key):
@@ -190,18 +290,38 @@ def studio(key):
  with library_lock,db() as c:
   get(key)
   cfg=request.json
+  if cfg.get('restore') in ('JA','JC'):
+   c.execute('delete from corrections38 where id=? and side=?',(key,cfg['restore']))
+   return {'ok':True}
   if 'delete' in cfg:
    c.execute('delete from custom where id=? and n=?',(key,int(cfg['delete'])))
    return {'ok':True}
   try:
+   from extra310 import EXTRA,validate
+   labels=validate(cfg) if cfg.get('kind') in EXTRA else {}
+   if cfg.get('save') and cfg.get('horizontal39') in ('ID','VGS') and cfg.get('kind','').startswith('RDS'):
+    raise ValueError('横轴为电流或栅压，仅支持导出 CSV')
    if cfg.get('split'):
     from raster32 import separate
     from curves import integrate
     branches=separate(root/(key+'.pdf'),cfg)
+    if cfg.get('semantic39'):
+     from semantic39 import bind,legend,render
+     with lock,pdf.open(root/(key+'.pdf')) as doc:
+      pg=doc[int(cfg['p'])-1]
+      words=[((l+r)/2,(t+b)/2,w.strip('\x03')) for l,t,r,b,w,*_ in pg.get_text('words')]
+      target=branches[0]['k']
+      if target in ('Coss','RDS(on)'):
+       bind(branches,legend(pg,branches[0]['box'],words,'C' if target=='Coss' else 'RDS',render(pg)))
+    for q in branches:q.update(labels)
     if not cfg.get('save'):return {'branches':branches}
     index=cfg.get('branch')
     if type(index)!=int or not 0<=index<len(branches):raise ValueError('请选择分支并复核')
     picked=branches[index]
+    if picked.get('label'):
+     if picked['k']=='Coss' and picked['label']!='Coss' and not cfg.get('override39'):raise ValueError('分支图例不符，请选择 Coss 或复核后手动更正')
+     if not cfg.get('override39'):picked['note']+=' · 图例候选 '+picked['label']
+     else:picked['label']='';picked['association']='手动更正'
     result=[picked]
     if picked['k']=='Coss':
      for kind in ('Qoss','Eoss'):
@@ -209,12 +329,39 @@ def studio(key):
       for field in ('changes','raw','support'):derived.pop(field,None)
       result.append(derived)
    else:result=trace(root/(key+'.pdf'),cfg)
+   if labels:result[0].update(labels)
+   if result[0]['k'] in ('ZJC','ZJA') and cfg.get('save'):
+    from thermal38 import correction
+    side=result[0]['k'][1:]
+    if cfg.get('version')!=get(key)['version']:return {'error':'器件已更新，请刷新'},409
+    value=correction(result[0])
+    c.execute('insert or replace into corrections38 values (?,?,?)',(key,side,json.dumps(value,allow_nan=False)))
+    return {'boundary':side}
    payload=json.dumps(result,allow_nan=False)
   except (TypeError,KeyError,IndexError,ValueError,ArithmeticError,RuntimeError) as e:
    return {'error':str(e)},422
   if cfg.get('save'):
-   c.execute('insert into custom(id,cfg,result) values(?,?,?)',(key,json.dumps(cfg),payload))
+   num=c.execute('insert into custom(id,cfg,result) values(?,?,?)',(key,json.dumps(cfg),payload)).lastrowid
+   result[0]['custom']=num
   return {'curve':result[0]}
+
+@app.get('/ratings310/<key>')
+def current_limits(key):
+ from ratings310 import ratings
+ with library_lock:
+  d=get(key)
+  return ratings(root/(key+'.pdf'),d['items'])
+
+@app.get('/extra310/<key>/<int:num>/<fmt>')
+def extra_export(key,num,fmt):
+ from extra310 import export
+ if fmt not in ('csv','xlsx'):abort(404)
+ with library_lock,db() as c:
+  row=c.execute('select result from custom where id=? and n=?',(key,num)).fetchone()
+  if not row:abort(404)
+  r=json.loads(row[0])[0]
+  if 'xname' not in r:abort(404)
+  return export(get(key)['name'],dict(r,custom=num),fmt)
 
 @app.post('/wave')
 def wave():
@@ -233,7 +380,7 @@ def remove(key):
   if not c.execute('delete from docs where id=? and version=?',(key,d['version'])).rowcount:abort(409)
   c.execute('delete from custom where id=?',(key,))
   c.execute('delete from curves where id=?',(key,))
-  for table in ('reviewed','revisions','migrated','thermal36'):c.execute('delete from '+table+' where id=?',(key,))
+  for table in ('reviewed','revisions','migrated','thermal36','corrections38'):c.execute('delete from '+table+' where id=?',(key,))
   try:
    backup=path.read_bytes() if path.exists() else None
    path.unlink(missing_ok=True)
@@ -245,6 +392,22 @@ def remove(key):
    if backup is not None:path.write_bytes(backup)
    raise
  return {'removed':key}
+
+@app.get('/tile310/<key>/<int:p>')
+def tile310(key,p):
+ with library_lock:
+  d=get(key)
+  if not 1<=p<=d['pages']:abort(404)
+  try:l,t,r,b,scale=[float(request.args[v]) for v in 'ltrbs']
+  except (ValueError,TypeError,KeyError):abort(400)
+  if not (0<=l<r<=1 and 0<=t<b<=1 and 0<scale<=100000):abort(400)
+  with lock,pdf.open(root/(key+'.pdf')) as doc:
+   pg=doc[p-1];w=pg.rect.width;h=pg.rect.height
+   z=min(scale/w,48,3500/((r-l)*w),3500/((b-t)*h),math.sqrt(6500000/((b-t)*h*(r-l)*w)))
+   pix=pg.get_pixmap(matrix=pdf.Matrix(z,z),clip=pdf.Rect(l*w,t*h,r*w,b*h))
+   resp=app.response_class(pix.tobytes('png'),mimetype='image/png')
+   resp.headers['X-Region']=json.dumps([pix.x/(z*w),pix.y/(z*h),pix.width/(z*w),pix.height/(z*h)])
+   return resp
 
 @app.get('/doc/<key>/<int:p>')
 def source(key,p):
@@ -260,7 +423,7 @@ def export(key,fmt):
  d=get(key)
  rows=[['参数组','参数','名称','Min','Typ','Max','单位','条件摘录','PDF 页','来源','原始值 / 条件']]
  for i in d['items']:
-  rows.append([i['group'],i['k'],i['label'],*i['vals'],i['u'],i['c'],i['p'],'人工修订' if 'original' in i else '自动提取',json.dumps(i.get('original',''),ensure_ascii=False) if 'original' in i else ''])
+  rows.append([i['group'],i['k'],i['label'],*i['vals'],i['u'],i['c'],i['p'],'人工修订' if 'original' in i else '手动补录' if i.get('manual') else '自动提取',json.dumps(i.get('original',''),ensure_ascii=False) if 'original' in i else ''])
  meta=f"{d['name']}  ·  {d['brand']}  ·  {d['pkg']}  ·  Rev {d['rev']}"
  warning='仅用于初筛，请核对原表、共享测试条件与脚注。空白代表未提取或未列出。'
  if fmt=='json':b=json.dumps(d,ensure_ascii=False,indent=2).encode()
@@ -278,4 +441,11 @@ def export(key,fmt):
   b=f.getvalue()
  else:abort(404)
  return send_file(io.BytesIO(b),download_name=d['name']+'.'+fmt,as_attachment=True)
-if __name__=='__main__':serve(app,host='127.0.0.1',port=int(os.environ.get('MOS_PORT','8037')),threads=4,max_request_body_size=42*1024**2)
+if __name__=='__main__':serve(app,host='127.0.0.1',port=int(os.environ.get('MOS_PORT','8322')),threads=4,max_request_body_size=42*1024**2)
+
+
+
+
+
+
+

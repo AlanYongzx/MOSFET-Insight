@@ -1,9 +1,19 @@
 'use strict'
-async function electro36(){
- const area=$('#view'),device=d,url='/thermal/'+device.id
+function apply38(o,s){
+ o.stamp=s.stamp
+ if(s.boundary==='JA'){
+  Object.assign(o,{ta:o.tc,ja:o.jc,board:val3('board38'),mount:$('#mount38').checked})
+  delete o.tc;delete o.jc
+ }
+ return o
+}
+async function electro36(side=window.side38||'JC'){
+ window.side38=null
+ const ja=side==='JA'
+ const area=$('#view'),device=d,url='/thermal/'+device.id+'?boundary='+side
  area.innerHTML='<section class="panel lab">正在提取单脉冲热阻抗…</section>'
  let s
- try{s=await api(url)}catch(e){area.textContent=e.message;return}
+ try{s=await api(url)}catch(e){failure310(area,e.message);return}
  if(!area.isConnected||device!==d||tab!==10)return
  const z=s.curve,h=s.fit,p=s.params,F=pretty3
  const field=(k,label,v)=>field3('et_'+k,label,p[k]?.value??v??'')
@@ -19,9 +29,9 @@ async function electro36(){
   <p>横轴 ${z.axes[0]} – ${z.axes[1]} s　纵轴 ${z.axes[2]} – ${z.axes[3]}　${h?`留出 ${h.hold} 点相对 RMS ${F(h.rms)}% · 全点最大偏差 ${F(h.worst)}%`:'拟合失败'}</p>
   ${h?`<details><summary>${h.rc.length} 阶 Foster · 同图留出误差仅反映拟合质量</summary>${rcTable(h.rc,z.normalized)}</details>`:''}${h&&(h.rms>10||h.worst>25)?'<p class="issue34 attention34">残差超限，已禁用自动网络。请核对原图或输入手工网络。</p>':""}<button id="points36">↓ Zth CSV</button>`
  }
- area.innerHTML=`<section class="panel lab nl34"><div class="between"><h2>瞬态热阻抗 · ZθJC</h2><small>V3.7　单管 / 固定壳温</small></div>${chart()}
+ const html=`<section class="panel lab nl34"><div class="between"><h2>瞬态热阻抗 · ZθJC</h2><small>V3.10　单管 / 固定壳温</small></div>${chart()}
  <p>${s.ref?'热阻原文 P.'+s.ref.p+' · '+esc(s.ref.text):'未补充识别单独的 RθJC 文本'}</p>
- <div class="fields">${options3('net36','热模型',[...(h&&h.rms<=10&&h.worst<=25?[['auto','原图拟合 · 待确认']]:[]),['dc','连续稳态 · RθJC'],['manual','手工 Foster 网络']])}${field('jc','RθJC / K/W')}${field('tc','壳温 / °C',60)}${field('limit','结温上限 / °C',125)}</div>
+ <div class="fields">${options3('net36','热模型',[...(h&&h.rms<=10&&h.worst<=25?[['auto','原图拟合 · 待确认']]:[]),['dc','连续稳态 · RθJC'],['manual','手工 Foster 网络']])}${field('jc','RθJC / K/W')}${field('tc','壳温 / °C',ja?'':60)}${field('limit','结温上限 / °C',125)}</div>
  <div id="confirmBox36" class="issue34 attention34"><label><input id="confirm36" type="checkbox"> 已核对单脉冲支路、坐标端点、结到壳边界与封装，启用候选试算</label></div>
  <label id="manual36">每行填 R (K/W), τ (s)，直接替代热阻输入<br><textarea rows="4" id="rc36" placeholder="0.2, 0.001"></textarea></label>
  <div class="fields">${field('period','包络周期 / ms',10)}${field('duty','负载占空比 0–1',h&&h.rms<=10&&h.worst<=25 ? .5 : 1)}</div>
@@ -36,7 +46,21 @@ async function electro36(){
  <div class="fields">${field('q','Qg / nC')}${field('swing','栅极摆幅 / V',10)}${field('share','片内栅损比例 0–1',0)}${field('dead','每周期二极管导通 / ns',100)}${field('id','二极管电流 / A',5)}${field('vf','VSD / V')}${field('leak','漏电 / μA')}${field('block','阻断占比 0–1',.5)}${field('extra','附加耗散 / μJ 每周期',0)}</div>
  <details><summary>电热反馈 · 以 25 °C 为基准的线性相对温度系数</summary><div class="fields">${field('alpha','导通 / K⁻¹',.005)}${field('beta','开关合计 / K⁻¹',0)}${field('gamma','二极管 / K⁻¹',0)}</div></details>
  <button class="primary3" id="solve36">计算损耗与结温</button> <button id="export36" disabled>↓ 结果 CSV</button><div id="result36" aria-live="polite"></div></section>`
- if(z)$('#points36').onclick=()=>download3(device.name+'-Zth',[['s',z.normalized?'Z/R':'K/W','fit','page','x_pt','y_pt'],...z.data.map((a,i)=>[...a,h?.prediction[i],z.page,...z.xy[i]])])
+ const status=!z?'未检出':!h||h.rms>10||h.worst>25?'拟合未通过':'待核图'
+ area.innerHTML=`<section class="panel lab nl34"><div class="between"><h2>识别诊断 · ${side} · ${status}</h2><button id="edit38">标定 / 重试</button></div>
+ <div class="tools3">${options3('boundary38','热边界',[['JC','JC · 结到壳'],['JA','JA · 结到环境']])}<span>自动候选　${s.available.join(' / ')||'无'}　${s.corrected?'正在使用人工标定':''}</span>${s.corrected?'<button id="restore38">恢复自动结果</button>':''}</div>
+ ${ja?'<p class="issue34 attention34">仅适用于所填 PCB 安装条件。请按同一组铜面积、铜厚和气流条件输入 RθJA 与环境温度，切换边界会重置表单。</p>'+field3('board38','安装条件与 RθJA 来源','','text')+'<label><input id="mount38" type="checkbox"> 已核对板级条件及热边界</label>':''}
+ <p>${esc(s.diagnosis.join(' · ')||'已匹配原图模板')}。请复核时间范围、归一化与分支，必要时重新标定。${z?.support?'路径像素支持 '+Math.round(z.support*100)+'%（不代表准确率）':''}</p></section>`+(ja?html.replaceAll('θJC','θJA').replaceAll('结到壳','结到环境').replaceAll('壳温','环境温度'):html)
+ $('#boundary38').value=side
+ $('#boundary38').onchange=()=>{window.side38=val3('boundary38');render()}
+ $('#edit38').onclick=()=>{
+  const page=z?.page||Number(s.diagnosis.join(' ').match(/P\.(\d+)/)?.[1])||1
+  const [l,t,r,b]=z?.box||[],[w,H]=z?.size||[]
+  window.pending31={p:page,xy:z?[[l/w,b/H],[r/w,t/H]]:[],kind:'Z'+side+'|'+(z&&!z.normalized?'K/W':'×'),axes:z?.axes||['','','',''],logs:z?.logs??'xy',note:'单脉冲'}
+  tab=7;render()
+ }
+ if(s.corrected)$('#restore38').onclick=async()=>{if(confirm('移除该边界人工标定？')){await api('/studio/'+device.id,{restore:side});window.side38=side;render()}}
+ if(z)$('#points36').onclick=()=>download3(device.name+'-Zth'+side,[['s',z.normalized?'Z/R':'K/W','fit','page','x_pt','y_pt'],...z.data.map((a,i)=>[...a,h?.prediction[i],z.page,...z.xy[i]])])
  pulse37(area,s,device,url)
  const result=$('#result36'),save=$('#export36')
  let turn=0
@@ -52,7 +76,7 @@ async function electro36(){
   if(o.network==='manual')o.rc=val3('rc36').trim().split(/\n/).map(row=>row.trim().split(/[,，\s]+/).map(Number))
   save.disabled=true
   try{
-   const a=await api(url,o)
+   const a=await api(url,apply38(o,s))
    if(!result.isConnected||turn!==id)return
    const cards=[['周期平均管耗',a.mean,' W'],['最低 Tj',a.minimum,' °C'],['峰值 Tj',a.peak,' °C'],['结温裕量',a.limit-a.peak,' K']]
    const parts=Object.entries(a.parts)
@@ -61,9 +85,10 @@ async function electro36(){
    <p>迭代 ${a.iterations} 次 · 反馈增益 ${F(a.gain)} · 负载段平均 ${F(a.active)} °C · 周期平均 ${F(a.average)} °C</p>
    <div class="plots34"><div>${parts.map(([k,w])=>`<div class="between"><span>${k}</span><b>${F(w)} W</b></div>`).join('')}<hr>段内管耗 ${F(a.power)} W · 外部驱动 ${F(a.driver)} W</div>
    <div>${a.trace.length?graph34([1,2].map((j,i)=>({color:['#087e76','#e98b39'][i],points:a.trace.map(row=>[row[0],row[j]])})),'时间 / ms','Tj / °C',null,true)+'青色为周期稳态，橙色为同功率冷启动首脉冲':'连续稳态，未生成瞬态波形'}</div></div>
-   ${a.rc.length?rcTable(a.rc):''}<p>固定壳温与负载段等效恒功率，未解析单次开关温升、散热器动态或 SOA。请结合实测复核。</p>`
+   ${a.rc.length?rcTable(a.rc):''}<p>固定${ja?'环境温度':'壳温'}与负载段等效恒功率，未解析单次开关温升、散热器动态或 SOA。请结合实测复核。</p>`
    save.disabled=false
-   save.onclick=()=>download3(device.name+'-electro',[['device',device.name],...Object.entries(o).map(([k,v])=>[k,JSON.stringify(v)]),...cards,...parts,['driver_W',a.driver],...a.warnings.map(w=>['warning',w]),['K/W','tau_s'],...a.rc,['ms','periodic_C','cold_C'],...a.trace])
+   save.onclick=()=>download3(device.name+'-electro-'+side,[['device',device.name],...Object.entries(o).map(([k,v])=>[k,JSON.stringify(v)]),...cards,...parts,['driver_W',a.driver],...a.warnings.map(w=>['warning',w]),['K/W','tau_s'],...a.rc,['ms','periodic_C','cold_C'],...a.trace])
   }catch(e){if(id===turn)result.innerHTML=`<p class="issue34 attention34">${esc(e.message)}</p>`}
  }
 }
+

@@ -1,9 +1,9 @@
 'use strict'
 function pulse37(area,s,device,url){
- const anchor=area.querySelectorAll('section')[1]
+ const anchor=area.querySelectorAll('section')[2]
  anchor.insertAdjacentHTML('beforebegin',`<section class="panel lab nl34" id="pulse37">
  <div class="between"><h2>任意功率波形 · 瞬态电热耦合</h2><button id="template37">↓ CSV 示例</button></div>
- <p>沿用上方 Foster 网络、壳温和结温上限。初始结温等于壳温，重复时保留热状态。此处独立计算，不使用矩形包络和下方损耗预算。</p>
+ <p>沿用上方 Foster 网络、${s.boundary==='JA'?'环境温度':'壳温'}和结温上限。初始结温等于${s.boundary==='JA'?'环境温度':'壳温'}，重复时保留热状态。此处独立计算，不使用矩形包络和下方损耗预算。</p>
  <p>两列输入时间与已知实际管耗。需要温度反馈时追加第 3、4 列，分别填 25 °C 导通和开关损耗。各列功率相加，请勿重复计入。</p>
  <div class="fields"><label>导入 CSV / TXT<input type="file" id="file37" accept=".csv,.txt,.tsv"></label>${options3('unit37','时间单位',[['ms','ms'],['s','s'],['us','μs'],['ns','ns']])}
  ${options3('interp37','采样点之间',[['linear','线性插值'],['hold','零阶保持 · 左值']])}${field3('reps37','重复次数',1)}
@@ -66,15 +66,16 @@ function pulse37(area,s,device,url){
    const o={version:s.version,wave:parse(),network:val3('net36'),jc:num3('et_jc'),tc:num3('et_tc'),limit:num3('et_limit'),interp:val3('interp37'),repeat:num3('reps37'),alpha:num3('alpha37'),beta:num3('beta37'),confirm:$('#confirm36').checked}
    if(o.network==='manual')o.rc=val3('rc36').trim().split(/\n/).map(row=>row.trim().split(/[,，\s]+/).map(Number))
    res.textContent='正在积分…'
-   const a=await api(url,o)
+   const a=await api(url,apply38(o,s))
    if(!res.isConnected||id!==serial)return
    const cards=[['峰值结温',a.peak,' °C'],['峰值时刻',a.peakTime*1000,' ms'],['最终结温',a.final,' °C'],['累计耗散',a.energy*1000,' mJ']]
    res.innerHTML=`<div class="cards34">${cards.map(([k,v,u])=>`<div>${k}<strong>${F(v)}${u}</strong></div>`).join('')}</div>
    ${a.warnings.map(x=>`<p class="issue34 attention34">${esc(x)}</p>`).join('')}
    <p>平均功率 ${F(a.mean)} W　结温裕量 ${F(a.limit-a.peak)} K　输出 ${a.trace.length} 点 · ${o.wave[0].length===2?'已知功率，无重复温度修正':'启用分项温度反馈'}</p>
    <div class="plots34">${[1,2].map(j=>graph34([{color:j===1?'#cc781a':'#00796c',points:series(a.trace,j)}],'时间 / ms',j===1?'实际管耗 / W':'结温 / °C',null,j===2)).join('')}</div>
-   <p>固定壳温，未模拟散热器动态。峰值取自自适应积分点。阶跃边界可有两个同时间输出，分别为跳变前后。</p>`
-   out.disabled=false;out.onclick=()=>download3(device.name+'-transient',['time_s,power_W,Tj_C'.split(','),...a.trace])
+   <p>固定${s.boundary==='JA'?'环境温度':'壳温'}，未模拟散热器动态。峰值取自自适应积分点。阶跃边界可有两个同时间输出，分别为跳变前后。</p>`
+   out.disabled=false;out.onclick=()=>download3(device.name+'-transient-'+s.boundary,['time_s,power_W,Tj_C'.split(','),...a.trace])
   }catch(e){if(id===serial)error(e)}
  }
 }
+

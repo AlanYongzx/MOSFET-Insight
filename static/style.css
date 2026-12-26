@@ -5,3 +5,14 @@
 @media(min-width:801px) and (max-width:1100px){body{--side:239px}}@media(max-width:800px){.device{min-width:212px}.device button:first-child{width:100%}.tabs{gap:10px;justify-content:space-between}.plotBody{padding:0 9px 10px}.plotBody .between{flex-wrap:wrap}#series{max-width:100%}#overlay{display:block}#overlay svg{width:100%}#chart svg{font-size:21px}#kinds button{padding:5px 8px}}
 .tabs{overflow-x:auto;scrollbar-width:thin}.engbar{padding:0 0 16px}.eng{display:grid;grid-template-columns:minmax(330px, .87fr) minmax(420px,1.3fr);gap:18px;align-items:start}.eng .panel{min-width:0}.eng .pad{padding:20px}.eng .inputs{gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}.eng .inputs label{font-size:13px}.eng .inputs input,.eng .inputs select{font-size:14px;padding:9px}.eng p{font-size:13px;margin:14px 0;line-height:1.75}.eng small{line-height:1.8}.eng .proof{margin-top:16px}.eng .between{flex-wrap:wrap}.graph12{width:100%;display:block;fill:#536a78;font:13px Segoe UI,sans-serif}.metrics12{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.metrics12 div{padding:11px 15px;background:#eff8f6;border-radius:8px}.metrics12 strong{display:block;color:#007869;font-size:23px;font-weight:600}.metrics12 span{font-size:14px}.metrics12 small{font-size:13px}.engbar button:disabled{opacity:.45;cursor:default}
 @media(max-width:1110px){.eng{grid-template-columns:1fr}.eng .graph12{max-height:300px}}@media(max-width:650px){.eng .pad{padding:14px}.eng .between{gap:7px}.metrics12 strong{font-size:19px}.engbar .actions{gap:5px}.engbar button{font-size:12px;padding:8px}.metrics12 div{padding:9px}.graph12{font-size:16px}.tabs{gap:16px}}
+
+.metrics:has(#idm310){grid-template-columns:repeat(6,minmax(0,1fr));gap:9px}
+.metrics:has(#idm310) button{padding:12px 10px}
+.metrics:has(#idm310) small{overflow-wrap:anywhere;white-space:normal;line-height:1.35}
+.metrics #idm310,.metrics #id310{background:#f3fcfa;border-color:#badfd9}
+.metrics #idm310 strong,.metrics #id310 strong{font-size:clamp(20px,1.8vw,28px)}
+.ratingRow310{padding:10px 0;border-bottom:1px solid #dfe9ed}
+.ratingRow310 strong{font-size:22px;color:#00796b}
+.ratingRow310 p{overflow-wrap:anywhere}
+@media(max-width:1350px){.metrics:has(#idm310){grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.metrics:has(#idm310){grid-template-columns:repeat(2,minmax(0,1fr))}}

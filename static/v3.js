@@ -9,94 +9,327 @@ function download3(name,rows){
  link.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(row=>row.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\r\n')],{type:'text/csv'}))
  link.download=name+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
 }
+const isExtra310=()=>['ID–VDS|A','ID–VGS|A','Custom|custom'].includes(val3('kind3'))
+const fields310={title:'曲线名称',xname:'X 名称',xunit:'X 单位',yname:'Y 名称',unit:'Y 单位'}
 async function studioView(initial){
  const area=$('#view'),id=d.id
  area.innerHTML='<div class="panel lab">读取图页…</div>'
  const url='/studio/'+id
- const data=await api('/curves/'+id).catch(e=>toast(e.message))
+ let data
+ try{data=await api('/manual310/'+id)}catch{
+  try{data=await api('/curves/'+id)}catch{data={custom:[],series:[],suggestions:[],extra310:[],offline:true}}
+ }
  if(!data||!area.isConnected)return
- const saved=data.custom
+ const saved=data.custom||[]
+ const guides=[]
+ if(d.tech==='SiC'&&!initial&&!window.reopen310){
+  area.innerHTML='<div class="panel lab">正在定位原图与图题… <button id="skipGuide">直接手动选页</button></div>'
+  const skip=new Promise(resolve=>$('#skipGuide').onclick=()=>resolve(null))
+  const auto=await Promise.race([api('/curves/'+id).catch(()=>null),skip])
+  if(!area.isConnected)return
+  const add=(p,k,s)=>{
+   if(!Number.isInteger(p)||p<1||p>d.pages||guides.some(q=>q.p===p&&q.k===k))return
+   if(['Coss','Eoss','Qoss','RDS(on)'].includes(k))guides.push({p,k,s})
+  }
+  for(const s of [...(auto?.suggestions||[]),...(auto?.series||[])])if(!s.custom&&s.base==null)add(s.p,s.k,s)
+  for(const [p,keys] of auto?.pages||[])if(p>1||d.pages===1)for(const k of keys)add(p,k)
+  guides.sort((a,b)=>Number(!!b.s)-Number(!!a.s)||Number(b.k==='Coss')-Number(a.k==='Coss')||a.p-b.p)
+ }
+
  area.innerHTML=`<div class="panel lab">
  <div class="between"><h2>曲线标定</h2><button data-tab="4">查看曲线与导出 ↗</button></div>
- <div class="fields">${options3('saved3','本地标定',[['','新建曲线'],...saved.map(({n,cfg})=>[n,'P.'+cfg.p+' '+cfg.kind+' '+cfg.note])])}
+ <div class="fields">${options3('saved3','本地标定',[['','新建曲线'],...saved.map(({n,cfg})=>[n,'P.'+cfg.p+' '+(cfg.labels?.title||cfg.kind)+' '+cfg.note])])}
  <button id="del3">删除标定</button>${field3('pg3','页码 / '+d.pages,data.series[0]?.p||1)}
- ${options3('kind3','参数 / 单位',['RDS(on)|×','RDS(on)|mΩ','Coss|pF','Qoss|nC','Eoss|μJ'].map(s=>[s,s.replace('|',' · ')]))}
- ${field3('note3','条件（归一化请填 VGS）','','text')}</div>
+ ${options3('kind3','参数 / 单位',['RDS(on)|×','RDS(on)|mΩ','Coss|pF','Qoss|nC','Eoss|μJ','ZJC|×','ZJC|K/W','ZJA|×','ZJA|K/W','ID–VDS|A','ID–VGS|A','Custom|custom'].map(s=>[s,s==='Custom|custom'?'自定义曲线':s.replace('|',' · ')]))}
+ ${field3('note3','测试条件','','text')}</div>
  <div class="fields">${['X 起点','X 终点','Y 起点','Y 终点'].map((s,i)=>field3('axis'+i,s,[-50,175,0,2][i])).join('')}
- ${options3('scale3','横轴 °C 或 V',[['','均为线性'],['x','X 对数'],['y','Y 对数'],['xy','双对数']])}
+ ${options3('scale3','坐标类型',[['','均为线性'],['x','X 对数'],['y','Y 对数'],['xy','双对数']])}
  ${options3('mode3','取点方式',[[1,'自动追踪'],[2,'框选多曲线'],[0,'手动取点']])}</div>
- <div id="split32" hidden><label><input id="fix32" type="checkbox" checked> 修正短缺口和局部尖峰</label> <select id="branch32"></select><p>填写坐标与刻度，点图框左下、右上后预览。从上到下按中位高度编号，请按图例核对橙线，交叉处可能串线。</p></div>
- <div class="tools3"><strong id="step3"></strong><button id="undo3">撤销</button><button id="reset3">重置</button><button id="zoom3">缩放</button><button id="try3">预览</button><button id="save3" class="primary3" disabled>另存曲线</button></div>
- <div class="sheet3"><canvas id="paper3"></canvas></div>
- <p id="normal32">先填图框边界值，依次点左下角、右上角，再点目标曲线两端。交叉或陡峭处可补点。预览橙线核对后另存，Coss 同步生成积分曲线。</p></div>`
+ <div class="tools3"><button id="find38">自动识别本页图框</button><select id="box38"><option>选择图框</option></select><span id="msg38">核对量纲和刻度。ZJC / ZJA 仅选择单脉冲分支，横轴使用秒。</span></div>
+ <section id="info39" hidden style="background:#edf7f6;padding:14px;border-radius:12px;margin:12px 0"></section>
+ <div id="split32"   hidden><label><input id="fix32" type="checkbox" checked> 修正短缺口和局部尖峰</label> <select id="branch32"></select><p>填写坐标与刻度，点图框左下、右上后预览。从上到下按中位高度编号，请按图例核对橙线，交叉处可能串线。</p></div>
+ ${work310()}
+ <p id="normal32">核对图框左下角、右上角及坐标范围，锁定图框后再添加曲线点。交叉或陡峭处可补点。预览橙线核对后另存，Coss 同步生成积分曲线。</p></div>`
  const canvas=$('#paper3'),ctx=canvas.getContext('2d')
- let img,xy=[],rev=0,branches=[]
+ let img,xy=[],rev=0,branches=[],shown=null
+ $('#precision310 .top310').insertAdjacentHTML('afterend','<div id="customFields310" hidden>'+Object.entries(fields310).map(([k,v])=>field3(k+'310',v,'','text')).join('')+'</div>')
+ function labels310(){return Object.fromEntries(Object.keys(fields310).map(k=>[k,val3(k+'310')]))}
+ function fillLabels310(c){for(const k in fields310)$('#'+k+'310').value=c?.labels?.[k]||''}
  const split=()=>val3('mode3')==='2',select=$('#branch32')
  select.onchange=()=>paint(branches[select.value],true)
  function paint(curve,preview=false){
   if(!area.isConnected)return
+  shown=curve
+  $('#customFields310').hidden=val3('kind3')!=='Custom|custom'
   $('#split32').hidden=!split()
   $('#normal32').hidden=split()
   if(!preview){branches=[];select.innerHTML='<option value="">预览后选择分支</option>'}
   $('#save3').disabled=(split()&&!preview)||!curve||!!curve?.method?.startsWith('自动识别')
+  const csvOnly=!isExtra310()&&meta?.csvOnly&&!$('#override39')?.checked
+  $('#save3').textContent=csvOnly?'导出分支 CSV':'另存曲线'
   $('#step3').textContent=curve?.method?.startsWith('自动识别')?'请先预览并核对，再另存':curve?'已提取 '+curve.points.length+' 点，请核对橙线':['① 点图框左下角','② 点图框右上角','③ 点曲线起点','④ 点曲线终点'][xy.length]||'补充锚点或预览'
   if(split()&&xy.length>=2)$('#step3').textContent=curve?'请核对橙线 · 检出 '+curve.changes.length+' 个可疑点':branches.length?'请选择分支并核对':'点击预览分离曲线'
-  if(!img?.naturalWidth)return
-  const w=canvas.width,h=canvas.height
-  ctx.drawImage(img,0,0)
-  ctx.strokeStyle='#008f92';ctx.lineWidth=3
-  if(xy.length>=2)ctx.strokeRect(xy[0][0]*w,xy[0][1]*h,(xy[1][0]-xy[0][0])*w,(xy[1][1]-xy[0][1])*h)
-  for(const trace of curve?[curve]:branches){
-   const [l,t,r,b]=trace.box,[a,z,m,n]=trace.axes
-   ctx.beginPath();ctx.strokeStyle=curve?'#ff5a14':['#df407c','#009a97','#7852db','#e58923'][branches.indexOf(trace)%4]
-   for(const [x,y] of trace.points)ctx.lineTo(w*(l+(r-l)*relative(x,a,z,trace.logs.includes('x')))/curve.size[0],h*(b-(b-t)*relative(y,m,n,trace.logs.includes('y')))/curve.size[1])
-   ctx.stroke()
-  }
-  xy.forEach(([x,y],i)=>{ctx.beginPath();ctx.fillStyle=i<2?'#00958b':'#d33372';ctx.arc(x*w,y*h,6,0,7);ctx.fill()})
+  if(!split()&&!curve&&xy.length>=2&&!tool.locked())$('#step3').textContent='核对图框及坐标范围'
+  tool.quality();tool.draw()
  }
+ const tool=precision310(canvas,id,()=>img,()=>xy,v=>{xy=v},split,()=>{rev++;paint();draft()},()=>shown?[shown]:branches)
+ $('#precision310').insertBefore($('#split32'),$('.body310'))
  function load(c){
-  rev++;xy=c?.xy?c.xy.slice():[]
-  img=new Image();canvas.width=1
-  img.onload=e=>{if(!area.isConnected||e.target!==img)return;canvas.width=img.width;canvas.height=img.height;paint(c?.source||c&&data.series.find(s=>s.custom===+val3('saved3')))}
-  img.onerror=()=>toast('请检查页码')
+  previousMode=val3('mode3');meta=null;$('#info39').hidden=true;rev++;xy=c?.xy?structuredClone(c.xy):[];fillLabels310(c)
+  img=new Image();delete canvas.dataset.loaded;tool.reset()
+  img.onload=e=>{if(!area.isConnected||e.target!==img)return;if(!$('#retryPage310').hidden){$('#retryPage310').hidden=true;hint('原图已恢复，可以继续标定。')}canvas.dataset.loaded=String(num3('pg3'));tool.reset(c?.refs310);paint(c?.source||c&&[...data.series,...data.extra310].find(s=>s.custom===+val3('saved3')))}
+  $('#retryPage310').hidden=true
+  img.onerror=e=>{if(area.isConnected&&e.target===img){$('#retryPage310').hidden=false;hint('原图加载失败。请核对页码，或检查本地手册文件后重试。',true)}}
   img.src='/doc/'+id+'/'+num3('pg3');paint()
  }
- area.oninput=e=>{if(!['saved3','branch32'].includes(e.target.id)){if(split())xy=xy.slice(0,2);rev++;paint()}}
- $('#pg3').onchange=()=>load()
+ let previousMode=val3("mode3")
+ area.oninput=e=>{if(!['saved3','branch32'].includes(e.target.id)){if(e.target.id==='mode3'&&split()&&xy.length>2){if(!confirm('框选多曲线会清除现有锚点，继续？')){$('#mode3').value=previousMode;return}xy=xy.slice(0,2)}
+  if(e.target.id==='kind3'&&!meta&&!tool.locked()&&isExtra310()&&[0,1,2,3].map(i=>val3('axis'+i)).join(',')==='-50,175,0,2'){
+   for(let i=0;i<4;i++)$('#axis'+i).value=''
+   toast('请按原图填写横纵轴范围')
+  }
+  previousMode=val3('mode3');rev++;paint();tool.refresh()}}
+ const boxes=$('#box38'),msg=$('#msg38')
+ let found=[],meta=null
+ $('#precision310 .top310').insertAdjacentHTML('afterend','<div class="ux310 recovery310"><button id="manualMode310">改用手动取点</button><button id="newFrame310">重新框选</button><span id="uxHint310" role="status">可自动识别，也可直接从原图手动取点。</span><button id="retryPage310" hidden>重试加载</button><small id="draftStatus310"></small><button id="restoreDraft310" hidden>恢复草稿</button><button id="discard310" hidden>清除草稿</button></div>')
+ const draftKey=draftKey310(id),feedback=$('#uxHint310')
+ const draftStatus=$('#draftStatus310')
+ let edited=false,restoring=false,keepDraft=false
+ function hint(message,error=false){
+  feedback.textContent=message
+  feedback.classList.toggle('warn310',error)
+ }
+ function readDraft(){
+  try{return JSON.parse(localStorage.getItem(draftKey))}catch{return null}
+ }
+ function draft(){
+  if(!area.isConnected||restoring||!canvas.dataset.loaded)return
+  if(!edited&&readDraft()&&!$('#restoreDraft310').hidden){
+   if(keepDraft||!xy.length)return
+   if(!confirm('此器件已有未恢复的草稿。用本次描点覆盖草稿？取消可保留原草稿。')){
+    keepDraft=true;draftStatus.textContent='原草稿已保留，本次描点尚未暂存'
+    return
+   }
+   $('#restoreDraft310').hidden=true
+  }
+  edited=true
+  const obj={p:+canvas.dataset.loaded,kind:val3('kind3'),axes:[0,1,2,3].map(i=>val3('axis'+i)),logs:val3('scale3'),mode:val3('mode3'),note:val3('note3'),labels:labels310(),xy,refs310:tool.refs(),meta,fix:$('#fix32').checked}
+  try{
+   localStorage.setItem(draftKey,JSON.stringify(obj))
+   draftStatus.textContent='草稿已存 · P.'+obj.p
+   $('#discard310').hidden=false
+  }catch{draftStatus.textContent='浏览器未能保存草稿，请及时另存曲线'}
+ }
+ function discard(){
+  try{localStorage.removeItem(draftKey)}catch{}
+  edited=false;keepDraft=false;draftStatus.textContent='';$('#restoreDraft310').hidden=true;$('#discard310').hidden=true
+ }
+ const oldDraft=readDraft()
+ if(oldDraft?.p){
+  draftStatus.textContent='发现未完成的标定 · P.'+oldDraft.p
+  $('#restoreDraft310').hidden=false;$('#discard310').hidden=false
+ }
+ $('#discard310').onclick=()=>{if(confirm('清除该器件的浏览器草稿？已保存曲线不会删除。'))discard()}
+ $('#restoreDraft310').onclick=()=>{
+  const q=readDraft()
+  if(!q||!Number.isInteger(q.p)||q.p<1||q.p>d.pages||!Array.isArray(q.xy)||!Array.isArray(q.axes))return hint('无法恢复这份草稿，可清除后重新标定。',true)
+  restoring=true
+  $('#saved3').value='';$('#pg3').value=q.p;$('#kind3').value=q.kind;$('#scale3').value=q.logs;$('#mode3').value=q.mode
+  $('#fix32').checked=q.fix!==false;$('#note3').value=q.note
+  q.axes.forEach((v,i)=>$('#axis'+i).value=v)
+  boxes.innerHTML='<option value="">选择图框</option>';found=[]
+  load(q)
+  if(q.meta){
+   meta=q.meta;$('#info39').hidden=false
+   $('#info39').innerHTML='<label><input id="override39" type="checkbox"> 已核对原图并手动更正参数或分支</label>'
+  }
+  restoring=false;edited=true;$('#restoreDraft310').hidden=true
+  hint('已恢复草稿，请复核坐标、条件和锚点后重新预览。')
+ }
+ function manual(){
+  if(!canvas.dataset.loaded)return hint('请先检查页码并等待原图加载。',true)
+  if(meta&&val3('kind3')!=='Custom|custom'&&meta.kind!==val3('kind3')&&!$('#override39')?.checked){
+   if(!confirm('自动识别的参数与当前选择不一致。已核对原图并采用当前参数与单位？'))return
+   $('#override39').checked=true
+  }
+  $('#mode3').value='0';previousMode='0';rev++
+  if(!xy.length&&!meta&&!val3('saved3')&&[0,1,2,3].map(i=>val3('axis'+i)).join(',')==='-50,175,0,2'){
+   for(let i=0;i<4;i++)$('#axis'+i).value=''
+  }
+  $('#side310').hidden=false;paint();tool.refresh()
+  if(xy.length>=2&&!tool.locked()&&[0,1,2,3].every(i=>Number.isFinite(num3('axis'+i))))$('#lock310').click()
+  hint(tool.locked()?'手动取点已开启。点选至少两个不同 X 的曲线点，再点「完成描点 · 预览」。':xy.length>=2?'已保留图框，请补齐右侧坐标范围、确认线性或对数轴并锁定。':'先选择参数和单位，再点图框左下角、右上角，填写右侧轴范围后锁定。')
+  if(xy.length)draft()
+  $('#precision310').scrollIntoView({block:'start'})
+ }
+ $('#manualMode310').onclick=manual
+ $('#newFrame310').onclick=()=>{
+  if((xy.length||readDraft())&&!confirm('重新框选将清除图框、描点与该器件草稿。已另存的曲线不受影响。'))return
+  boxes.value='';$('#saved3').value='';meta=null;$('#info39').hidden=true;xy=[]
+  for(let i=0;i<4;i++)$('#axis'+i).value=''
+  tool.reset();manual();discard()
+ }
+ $('#retryPage310').onclick=()=>{img.src='/doc/'+id+'/'+num3('pg3')+'?retry='+Date.now()}
+ area.addEventListener('change',e=>{
+  if(e.target.matches('#precision310 [data-num],#precision310 [data-on],#kind3,#note3,#mode3,#scale3,#customFields310 input,[id^=axis],#fix32'))draft()
+ })
+
+ $('#find38').onclick=async()=>{
+  const token=++rev
+  hint('正在识别图框。无需等待，也可直接手动取点。')
+  msg.textContent='分析图框、文字与 OCR…'
+  try{
+   const a=await api('/frames39/'+id+'/'+num3('pg3'))
+   if(token!==rev||!area.isConnected)return
+   found=a.frames;boxes.innerHTML='<option value="">选择图框</option>'
+   found.forEach((v,i)=>boxes.add(new Option('图 '+(i+1)+' · '+(v.y||'?')+' / '+(v.x||'?')+' · 左 '+Math.round(v.xy[0][0]*100)+'% / 顶 '+Math.round(v.xy[1][1]*100)+'%',i)))
+   msg.textContent=found.length?'选择图框后请核对坐标和单位':'未找到完整网格，请手工点选左下和右上角'
+   hint(found.length?'请选择图框并核对轴范围。':'未找到图框。点击「改用手动取点」，按左下、右上顺序标出图框。',!found.length)
+  }catch(e){if(token!==rev||!area.isConnected)return;msg.textContent='本页自动识别失败';hint('无法自动定位。原图仍可用，请改用手动取点或重试识别。',true)}
+ }
+ boxes.onchange=()=>{
+  if(boxes.value===''){meta=null;$('#info39').hidden=true;xy=[];rev++;tool.reset();paint();return}
+  const a=found[+boxes.value]
+  if(!a){meta=null;$('#info39').hidden=true;xy=[];rev++;tool.reset();paint();return}
+  meta=a
+  const info=$('#info39')
+  info.hidden=false
+  const unit={TJ:'°C',VDS:'V',VGS:'V',ID:'A',QG:'nC',t:'s'}
+  info.innerHTML=`<b>${esc(a.y||'待核对')}（${esc(a.unit||'?')}） / ${esc(a.x||'待核对')}（${unit[a.x]||'?'}）</b>　${esc(a.via)} · X / Y 匹配刻度 ${a.ticks?.join(' / ')||'—'}
+   <p>图例候选　${a.legend.map(v=>esc(v.label)+(v.color?' · '+v.color:'')).join('　')||'未定位独立图例'}</p>
+   <div>${esc(a.flags.join(' · '))} ${a.kind?'':' · 该轴组合未自动映射到器件参数，仅供查看。若识别错误请手动更正。'}</div>
+   <details><summary>刻度与图中文字</summary>${esc(a.evidence?.join(' / ')||a.via)}</details>
+   <label><input id="override39" type="checkbox"> 已核对原图并手动更正参数或分支</label>`
+  $('#kind3').value=a.kind||'Custom|custom'
+  if(!a.kind)fillLabels310({labels:{title:[a.y,a.x].filter(Boolean).join('–'),xname:a.x,xunit:unit[a.x],yname:a.y,unit:a.unit}})
+  xy=a.xy.map(v=>v.slice());rev++
+  a.axes.forEach((v,i)=>$('#axis'+i).value=v??'')
+  $('#scale3').value=a.logs;$('#mode3').value=isExtra310()?0:2;previousMode=val3('mode3')
+  msg.textContent=a.via+' · '+(a.axes.includes(null)?'请补齐缺失刻度并检查对数轴':'刻度为候选值，核对单位与对数轴后预览')
+  const old=[...data.series,...(data.suggestions||[])].filter(q=>q.p===num3('pg3')&&q.box&&q.size&&q.axes&&q.k===val3('kind3').split('|')[0])
+  for(const z of old){
+   const [l,t,r,b]=z.box,[w,h]=z.size
+   if(Math.max(Math.abs(l/w-xy[0][0]),Math.abs(b/h-xy[0][1]),Math.abs(r/w-xy[1][0]),Math.abs(t/h-xy[1][1]))>.05)continue
+   if(z.logs!==a.logs||z.axes.some((v,i)=>Math.abs(a.axes[i]-v)>Math.max(.00000001,.03*Math.abs(v)))){
+    msg.textContent+=' · 与已有候选不一致。原候选 X / Y 为 '+z.axes.map(pretty3).join('，')+'（对数轴 '+(z.logs||'无')+'），请以原图为准'
+    break
+   }
+  }
+  tool.reset(a.refs);paint();hint('已选图框。核对坐标后可预览分线或改用手动取点。');$("#precision310").scrollIntoView({block:"start"})
+ }
+ $('#pg3').onchange=()=>{
+  const p=num3('pg3')
+  if(!Number.isInteger(p)||p<1||p>d.pages){$('#pg3').value=canvas.dataset.loaded||1;hint('页码请输入 1 至 '+d.pages+' 的整数。已保留原图和描点。',true);return}
+  if(edited&&xy.length&&p!==+canvas.dataset.loaded&&!confirm('切换页面后可通过恢复草稿找回本页。继续？')){$('#pg3').value=canvas.dataset.loaded;return}
+  if($('#guideSic')){
+   $('#guideSic').querySelectorAll('button').forEach(b=>b.classList.remove('primary'))
+   for(let j=0;j<4;j++)$('#axis'+j).value=''
+   $('#note3').value='';$('#scale3').value=''
+   hint('已更换原图。请重新核对曲线类型、轴范围和线性或对数坐标。')
+  }
+  if(readDraft())$('#restoreDraft310').hidden=false;edited=false;$('#saved3').value='';boxes.innerHTML='<option>选择图框</option>';found=[];load()}
  $('#saved3').onchange=()=>{
+  found=[];boxes.innerHTML='<option value="">选择图框</option>'
   const c=saved.find(s=>s.n===+val3('saved3'))?.cfg
   if(c){$('#pg3').value=c.p;$('#kind3').value=c.kind;$('#scale3').value=c.logs;$('#mode3').value=c.split?2:+c.auto;$('#fix32').checked=c.fix!==false;$('#note3').value=c.note;c.axes.forEach((v,i)=>$('#axis'+i).value=v)}
   load(c)
  }
- canvas.onclick=e=>{if(img.naturalWidth&&(!split()||xy.length<2)){rev++;xy.push([e.offsetX/canvas.clientWidth,e.offsetY/canvas.clientHeight]);paint()}}
- $('#undo3').onclick=()=>{rev++;xy.pop();paint()}
- $('#reset3').onclick=()=>{rev++;xy=[];paint()}
- $('#zoom3').onclick=()=>canvas.classList.toggle('zoom3')
  $('#del3').onclick=async()=>{if(+val3('saved3')&&confirm('删除该标定及关联积分结果？')){await api(url,{delete:+val3('saved3')});if(area.isConnected)studioView()}}
  async function run(save){
   const token=++rev
   try{
-   const cfg={save,xy,kind:val3('kind3'),p:num3('pg3'),note:val3('note3'),logs:val3('scale3'),axes:[0,1,2,3].map(i=>num3('axis'+i)),auto:val3('mode3')==='1',split:split(),fix:$('#fix32').checked,branch:select.value===''?null:+select.value}
+   if(+canvas.dataset.loaded!==num3('pg3'))throw Error('原图未加载完成，请核对页码并重试')
+   if(save&&meta?.flags.some(v=>v.includes('读数冲突'))&&!confirm('两种 OCR 读数冲突。已按原图检查轴端点和量纲？'))return
+   if(save&&val3('kind3').startsWith('Z')&&!confirm('已核对热边界、单脉冲分支与坐标？保存将替换该边界的人工标定，可恢复自动结果。'))return
+   const override39=!!(meta&&$('#override39')?.checked)
+   if(meta&&val3('kind3')!=='Custom|custom'&&(!meta.kind||val3('kind3')!==meta.kind)&&!override39)throw Error('参数与横轴或单位不一致，请核对后手动更正')
+   if(save&&!isExtra310()&&meta?.csvOnly&&!override39){
+    if(!shown)throw Error('请先选择分支')
+    download3(d.name+'-'+meta.x,[[meta.x+(meta.x==='VGS'?'_V':'_A'),shown.k+'_'+shown.unit,shown.label||''],...shown.points]);return
+   }
+   if(!split()&&xy.length<4)throw Error('锁定图框后至少添加两个曲线点')
+   const cfg={save,labels:val3('kind3')==='Custom|custom'?labels310():undefined,refs310:tool.refs(),horizontal39:override39?null:meta?.x,override39,semantic39:!!meta,version:d.version,xy,kind:val3('kind3'),p:num3('pg3'),note:val3('note3'),logs:val3('scale3'),axes:[0,1,2,3].map(i=>num3('axis'+i)),auto:val3('mode3')==='1',split:split(),fix:$('#fix32').checked,branch:select.value===''?null:+select.value}
    $('#save3').disabled=true
    const result=await api(url,cfg)
    if(!area.isConnected||token!==rev)return
-   if(save){toast('已加入特性曲线');tab=4;render() }else if(result.branches){
+   if(save&&edited)discard()
+   if(!save)hint('已生成预览。核对橙线及条件后另存曲线。')
+   if(save&&result.boundary){window.side38=result.boundary;tab=10;render();return}
+   if(save){window.jump310=result.curve?.custom;toast('已加入特性曲线');tab=4;render() }else if(result.branches){
     paint()
     branches=result.branches
-    branches.forEach((v,i)=>select.add(new Option('分支 '+(i+1)+' · '+v.note.split(' · ').pop()+' · 像素支持 '+Math.round(v.support*100)+'%',i)))
-    paint(null,true)
+    branches.forEach((v,i)=>select.add(new Option('分支 '+(i+1)+' · '+(v.label?v.label+'（'+v.association+'） · ':'')+v.note.split(' · ').pop()+' · 像素支持 '+Math.round(v.support*100)+'%',i)))
+    const matches=branches.map((v,i)=>v.label==='Coss'&&v.association==='图例色块'?i:-1).filter(i=>i>=0)
+    if(matches.length===1){select.value=String(matches[0]);paint(branches[matches[0]],true)}
+    else paint(null,true)
    }else paint(result.curve)
-  }catch(e){toast(e.message)}
+  }catch(e){
+   if(!area.isConnected||token!==rev)return
+   if(xy.length)draft()
+   hint(e.message+'。'+(save?'已保留输入，请核对后重试保存。':val3('mode3')!=='0'?'可改用手动取点，保留原图框。':'请核对坐标范围、单位及锚点。'),true)
+   if(save&&shown)$('#save3').disabled=false
+  }
  }
  $('#try3').onclick=()=>run(false);$('#save3').onclick=()=>run(true)
- if(initial){
+ if(data.offline)hint('未读取到历史曲线。可继续手动标定，保存前请确认服务已恢复。',true)
+ if(window.reopen310){
+  $('#saved3').value=String(window.reopen310);window.reopen310=null;$('#saved3').onchange()
+ }else if(initial){
   $('#pg3').value=initial.p
+  if(initial.manualKind){
+   $('#kind3').value=initial.manualKind+'|'+({'RDS(on)':'×',Coss:'pF',Qoss:'nC',Eoss:'μJ'})[initial.manualKind]
+   for(let j=0;j<4;j++)$('#axis'+j).value=''
+   $('#mode3').value='0'
+   hint(initial.located?'已定位到图题，请核对坐标并手动框选。':'未可靠定位，当前为参考页。请先选择图页并核对坐标。',!initial.located)
+  }
   if(initial.axes){
-   $('#kind3').value=initial.kind;$('#scale3').value=initial.logs;$('#mode3').value=0
+   $('#kind3').value=initial.kind;$('#scale3').value=initial.logs;$('#mode3').value=initial.kind.startsWith('Z')?2:0
    initial.axes.forEach((v,i)=>$('#axis'+i).value=v)
    $('#note3').value=initial.note
   }
   load(initial)
+ }else if(d.tech==='SiC'){
+  const bar=document.createElement('div')
+  bar.className='tools3';bar.id='guideSic'
+  $('#precision310').before(bar)
+  const openGuide=q=>{
+   if(edited&&xy.length&&!confirm('切换原图？当前标定可通过恢复草稿找回。'))return
+   if(readDraft())$('#restoreDraft310').hidden=false
+   edited=false;meta=null;found=[];boxes.innerHTML='<option>选择图框</option>'
+   $('#saved3').value='';$('#info39').hidden=true
+   $('#pg3').value=q.p
+   const s=q.s
+   $('#kind3').value=q.k+'|'+(s?.unit||({Coss:'pF',Qoss:'nC',Eoss:'μJ','RDS(on)':'×'})[q.k])
+   $('#mode3').value='0';$('#scale3').value=s?.logs||'';$('#note3').value=s?.k==='RDS(on)'?s.note:''
+   for(let j=0;j<4;j++)$('#axis'+j).value=s?.axes[j]??''
+   let frame=[]
+   if(s){
+    const [l,t,r,b]=s.box,[w,h]=s.size
+    frame=[[l/w,b/h],[r/w,t/h]]
+   }
+   load({xy:frame,source:s})
+   hint('P.'+q.p+' · '+q.k+(s?' 候选图框和坐标已载入。核对后锁定描点，或重新框选。':' 仅定位到图题，请核对单位并手动框选。'))
+   bar.querySelectorAll('button').forEach(b=>b.classList.toggle('primary',b.dataset.key===q.k+q.p))
+  }
+  if(guides.length){
+   bar.textContent='原图定位'
+   for(const q of guides){
+    const btn=document.createElement('button')
+    btn.dataset.key=q.k+q.p;btn.textContent=q.k+' · P.'+q.p+(q.s?'':' · 仅图题')
+    btn.onclick=()=>openGuide(q);bar.append(btn)
+   }
+   openGuide(guides[0])
+  }else{
+   const p=data.series[0]?.p||1
+   $('#pg3').value=p
+   for(let j=0;j<4;j++)$('#axis'+j).value=''
+   bar.textContent='未定位到可靠曲线页。请选择原图所在页，当前为手册预览。'
+   for(let i=1;i<=d.pages;i++){
+    const btn=document.createElement('button');btn.textContent='P.'+i
+    btn.onclick=()=>{$('#pg3').value=i;$('#pg3').onchange()};bar.append(btn)
+   }
+   load()
+  }
  }else load()
 }
 let condition3={bus:40,temp:100,rms:10,gate:0,order:'p',metric:'Coss',prefer:'built'}
@@ -175,3 +408,6 @@ function draw3(target,lines,marker,unit){
  })
  target.innerHTML='<div class="legend3">'+key+'</div><svg viewBox="0 0 910 240" width="100%" fill="#516779">'+svg+'</svg>'
 }
+
+
+

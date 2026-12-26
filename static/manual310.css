@@ -1,0 +1,36 @@
+.ux310{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:12px 16px;border:1px solid #c9e2e0;background:#f3fbfa;border-radius:12px;color:#23455a}
+.ux310>div:first-child{margin-right:auto}
+.ux310 small{display:block;color:#507081;font-size:12px;margin-top:3px}
+#precision310 .recovery310{padding:5px 10px;gap:6px;margin:0;border:0;border-radius:0;font-size:13px}
+#precision310 .recovery310 [hidden]{display:none}
+#precision310 #uxHint310{flex:1;min-width:145px;line-height:1.55}
+#precision310 #uxHint310.warn310{color:#993711;font-weight:600}
+#precision310 #manualMode310{background:#00796d;color:#fff}
+#entry310{overflow:auto;min-width:0}
+#entry310 label{display:block;font-size:13px;margin:7px 0}
+#entry310 input,#entry310 select,#entry310 textarea{display:block;width:100%;margin-top:4px;min-width:0;padding:9px}
+#entry310 .tools3{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#entry310 .tools3 input{width:88px}
+#entryHelp{color:#14665b;font-size:13px}
+#entry310 .row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#entry310 button{padding:9px 12px}
+#entry310 #entryError{color:#a0390e}
+#entryImg{display:block;width:100%}
+#precision310.full310 .recovery310{max-height:110px;overflow:auto}
+@media(max-width:850px){#detail:has(#entry310) .split{display:block;overflow:auto}#detail:has(#entry310) .preview{height:32vh}#precision310 .side310{max-width:45vw}#precision310.full310{overflow:auto}#precision310.full310 .body310{min-height:290px}}
+.rec310{padding:16px 18px;margin:12px 0}
+.recHead,.recTips,.recGrid>div>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.recHead span{flex:1;font-size:13px;color:#516c7c;margin-left:6px}
+.recGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(174px,1fr));gap:12px;margin:14px 0 0}
+.recGrid>div{border:1px solid #dfe9ed;border-radius:10px;padding:12px 14px;min-width:0}
+.recGrid span{font-size:12px;color:#855317;background:#fff2df;padding:2px 6px;border-radius:5px}
+.recGrid span.hasTrace{color:#176255;background:#dff5ee}
+.recGrid small{display:block;color:#546e7e;font-size:13px;margin:6px 0}
+.recGrid button{border:0;background:transparent;color:#007469;font-weight:600;padding:4px 0}
+.recGrid button:hover{text-decoration:underline}
+.recTips:not(:empty){margin-top:12px;color:#61461e;font-size:13px}
+.recTips button,.recPending button{font-size:13px;padding:6px 9px;margin:2px}
+.recPending{margin-bottom:14px}
+.recPending summary{cursor:pointer;font-weight:600}
+#guideSic{flex-wrap:wrap}
+@media(max-width:640px){.recGrid{grid-template-columns:1fr 1fr}.recGrid>div{padding:9px}.recHead span{flex-basis:100%;margin-left:0}}

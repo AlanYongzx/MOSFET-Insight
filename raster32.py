@@ -8,7 +8,7 @@ S=4
 def runs(bits):
     edges=np.flatnonzero(np.diff(np.r_[False,bits,False].astype('i1')))
     return list(zip(edges[::2],edges[1::2]))
-def grid(pixels):
+def grid(pixels,wide=False):
     # Connected horizontal and vertical long runs separate neighbouring panels.
     mask=pixels<238
     def bars(axis):
@@ -18,12 +18,12 @@ def grid(pixels):
     h,v=bars(1),bars(0)
     # Discard full page dividers and framing rules.
     for arr in (h,v.T):
-        for i in np.flatnonzero(arr.sum(axis=1)>248*S):
+        for i in np.flatnonzero(arr.sum(axis=1)>(.94*pixels.shape[1] if wide else 248*S)):
             for l,r in runs(arr[i]):
-                if r-l>248*S:arr[i,l:r]=0
+                if r-l>(.94*pixels.shape[1] if wide else 248*S):arr[i,l:r]=0
     labels,_=ndi.label(ndi.maximum_filter(h|v,5))
     for sy,sx in ndi.find_objects(labels):
-        if not (85*S<sx.stop-sx.start<263*S and 76*S<sy.stop-sy.start<275*S):continue
+        if not (85*S<sx.stop-sx.start<(.94*pixels.shape[1] if wide else 263*S) and 76*S<sy.stop-sy.start<(.62*pixels.shape[0] if wide else 275*S)):continue
         def reps(proj,start):
             return [int(start+(l+r-1)//2) for l,r in runs(proj>.40)]
         xs=reps(v[sy,sx].mean(axis=0),sx.start)
@@ -262,8 +262,11 @@ def separate(path,cfg):
     from parser import lock
     p=int(cfg['p']);a,z,m,n=map(float,cfg['axes'])
     logs=cfg['logs'];k,unit=cfg['kind'].split('|')
-    if (k,unit) not in [('RDS(on)','×'),('RDS(on)','mΩ'),('Coss','pF'),('Qoss','nC'),('Eoss','μJ')]:raise ValueError('参数或单位无效')
-    if not (-273<=a<z<=1e8 and (k=='RDS(on)' or a>=0) and 0<=m<n<=1e10 and logs in ('','x','y','xy') and ('x' not in logs or a>0) and ('y' not in logs or m>0)):raise ValueError('请核对坐标范围与对数刻度')
+    from extra310 import EXTRA,validate
+    extra=cfg['kind'] in EXTRA
+    if extra:validate(cfg)
+    elif (k,unit) not in [('RDS(on)','×'),('RDS(on)','mΩ'),('Coss','pF'),('Qoss','nC'),('Eoss','μJ'),('ZJC','×'),('ZJC','K/W'),('ZJA','×'),('ZJA','K/W')]:raise ValueError('参数或单位无效')
+    if not extra and not (-273<=a<z<=1e8 and (k=='RDS(on)' or a>=0) and 0<=m<n<=1e10 and logs in ('','x','y','xy') and ('x' not in logs or a>0) and ('y' not in logs or m>0)):raise ValueError('请核对坐标范围与对数刻度')
     xy=np.array(cfg['xy'][:2],float)
     if xy.shape!=(2,2) or not ((xy>=0)&(xy<=1)).all():raise ValueError('请先标记图框左下和右上角')
     with lock,pdf.open(path) as doc:
@@ -277,7 +280,24 @@ def separate(path,cfg):
     def value(f,lo,hi,axis):
         return lo*(hi/lo)**f if axis in logs else lo+f*(hi-lo)
     out=[]
-    for j,(color,x,y,fixed,changes,support) in enumerate(split_layer(rgb[5:-5,5:-5],1 if k=='Coss' else -1)):
+    crop=rgb[5:-5,5:-5]
+    direction=1 if k=='Coss' or (not extra and cfg.get('horizontal39')=='VGS') else -1
+    paths=split_layer(crop,direction)
+    if cfg.get('semantic39') and k in ('RDS(on)','Coss'):
+        from semantic39 import projected_paths
+        extra=projected_paths(crop,direction)
+        for path in extra:
+            prev=next((v for v in paths if v[0]==path[0]),None)
+            if prev is None:paths.append(path)
+            elif np.ptp(prev[1])<.9*np.ptp(path[1]):paths[paths.index(prev)]=path
+    if k.startswith('Z') or len(paths)<2:
+        from engine38 import tracks
+        for u,v,rate in tracks(crop[::-1] if direction==1 else crop):
+            x=u*(crop.shape[1]-1);y=(1-v if k=='Coss' else v)*(crop.shape[0]-1)
+            if np.ptp(y)<.05*len(crop) or any(np.median(abs(y-np.interp(x,q[1],q[3])))<.018*len(crop) for q in paths):continue
+            paths.append(('连续追踪',x,y,y,[],rate))
+    paths.sort(key=lambda q:float(np.median(q[3])))
+    for j,(color,x,y,fixed,changes,support) in enumerate(paths):
         xx=value((x+5)/(pix.width-1),a,z,'x')
         def line(yy):return np.c_[xx,value(1-(yy+5)/(pix.height-1),m,n,'y')].tolist()
         raw=line(y)
@@ -286,3 +306,7 @@ def separate(path,cfg):
             raw=raw,changes=changes,points=line(fixed) if cfg.get('fix',True) else raw,support=round(support,3)))
     if not out:raise ValueError('没有连续轨迹，请缩小图框或使用锚点追踪')
     return out
+
+
+
+

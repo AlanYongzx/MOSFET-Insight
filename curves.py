@@ -147,8 +147,8 @@ page_text={
 'IRF100P219':{9:'57f88722346a'},
 'IRFP4368PbF':{3:'8ac828ed9297',4:'f96933a91ddf'},
 'IRFP7530PbF':{4:'b493bd8e0d1d',5:'7123983e1fe2'}}
-def extract(path,name):
- out=[];errors=[];suggestions=[];pages=[]
+def extract(path,name,items=None):
+ out=[];errors=[];suggestions=[];pages=[];sic=False
  with lock,pdf.open(path) as doc:
   for c in profiles.get(name,[]):
    try:
@@ -162,10 +162,31 @@ def extract(path,name):
    suggestions,pages=scan(doc)
    from raster32 import recover
    suggestions.extend(recover(doc,suggestions))
+  if not out and 'coolsic' in doc[0].get_text().lower():
+   try:
+    sic=True
+    from sic310 import scan as sic_scan
+    extra,located=sic_scan(doc)
+    for candidate in extra:
+     if not any(r['k']==candidate['k'] for r in suggestions):suggestions.append(candidate)
+    pages=located+[row for row in pages if row[0] not in {p for p,_ in located}]
+   except Exception as e:
+    errors.append('SiC 图像识别未完成，请手动选择原图 · '+type(e).__name__)
   from output33 import recover33
   suggestions.extend(recover33(doc,out+suggestions))
   from recovery35 import recover35
   suggestions.extend(recover35(doc,out+suggestions))
+  if sic:
+   from sic310 import screen
+   suggestions=screen(suggestions,items or [],errors)
+   for number,keys in pages:
+    for kind,module in [('Coss','siclog'),('Eoss','sicenergy')]:
+     if kind not in keys or any(s['k']==kind for s in suggestions):continue
+     try:
+      recover_extra=__import__(module).recover
+      suggestions.extend(screen(recover_extra(doc[number-1],keys),items or [],errors))
+     except Exception as e:
+      errors.append(f'P.{number} {kind} 需人工核对 · '+type(e).__name__)
  for r in list(out):
   if r['k']==C:out.extend(integrate(r,k) for k in (Q,E))
- return dict(series=out,suggestions=suggestions,pages=pages,errors=sorted(set(errors)))
+ return dict(series=out,suggestions=suggestions,pages=pages,errors=sorted(set(errors)),sicVersion=9)

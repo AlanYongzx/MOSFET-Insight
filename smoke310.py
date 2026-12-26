@@ -36,14 +36,14 @@ def run():
             try:
                 for _ in range(600):
                     output = log.read_text('utf8', errors='replace')
-                    if 'MOSFET Insight V3.7   http://' in output:
+                    if 'MOSFET Insight V3.10   http://' in output:
                         break
                     if server.poll() is not None:
                         raise RuntimeError(output)
                     time.sleep(.2)
                 else:
                     raise TimeoutError(output)
-                url = output.split('MOSFET Insight V3.7   ')[1].splitlines()[0]
+                url = output.split('MOSFET Insight V3.10   ')[1].splitlines()[0]
                 def api(route, payload=None):
                     req = Request(url + route, headers={'X-Insight':'1','Content-Type':'application/json'},
                         data=None if payload is None else json.dumps(payload).encode())

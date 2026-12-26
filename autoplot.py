@@ -162,7 +162,7 @@ def verify(found,items):
         elif s['k']=='Coss':
             for t in items:
                 if t['k']!='Coss' or not t['vals'][1]:continue
-                match=re.search(r'VDS\s*=\s*(\d+(?:\.\d+)?)\s*V',t['c'],re.I)
+                match=re.search(r'V(?:DS|DD)\s*=\s*(\d+(?:\.\d+)?)\s*V',t['c'],re.I)
                 if match and not re.match(r'\s*(?:to|[-~–])',t['c'][match.end():],re.I):
                     x,ref=float(match[1]),t['vals'][1];break
         if ref and xx[0]<=x<=xx[-1]:
@@ -183,3 +183,4 @@ def scan(doc):
         try:found.extend(detect(pg))
         except (ValueError,TypeError,IndexError,ArithmeticError,RuntimeError):continue
     return found,pages
+

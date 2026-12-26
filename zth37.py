@@ -46,7 +46,7 @@ def envelope(paths,box,st):
  for path in paths:
   rc=path['rect']
   if rc.width<.09*w or rc.y1<t-2 or rc.y0>b+2 or rc.x1<l or rc.x0>r:continue
-
+  
   for it in path['items']:
    if it[0] not in ('l','c'):continue
    u,v=it[1];j,k=it[-1]
@@ -150,3 +150,4 @@ def scan37(doc,brand,name):
    s['curve']=find(pg,brand=='ST',name)
    if s['curve']:break
  return s
+

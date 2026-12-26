@@ -99,3 +99,4 @@ def supplement(pg,out,existing):
    for (u,z),(_,n) in zip(line,line[1:]):
     if re.fullmatch(r'\d+(?:\.\d+)?',z) and n=='V' and float(z)>=10:
      emit('VDSS',[float(z),None,None],'额定耐压，非击穿实测值 · 见原页',y,'额定值');return
+

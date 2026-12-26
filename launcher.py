@@ -5,7 +5,7 @@ def main():
     frozen=getattr(sys,'frozen',False)
     base=Path(sys.executable if frozen else __file__).resolve().parent
     os.chdir(base)
-    os.environ.setdefault('MOS_DATA',str(base/'data37'))
+    os.environ.setdefault('MOS_DATA',str(base/'data310'))
     from app import app,ingest,root
     from waitress import create_server
     flag=root/'.initialized'
@@ -14,8 +14,8 @@ def main():
         for file in sorted((base/'datasheets').glob('*.pdf')):
             print(file.name,flush=True)
             ingest(file.read_bytes(),file.name)
-        flag.write_text('v3.7',encoding='utf8')
-    for port in range(8037,8057):
+        flag.write_text('v3.10',encoding='utf8')
+    for port in range(8322,8342):
         sock=socket.socket()
         try:
             if hasattr(socket,'SO_EXCLUSIVEADDRUSE'):
@@ -27,10 +27,10 @@ def main():
             sock.close()
             continue
     else:
-        raise RuntimeError('本地端口 8037–8056 均被占用')
+        raise RuntimeError('本地端口 8322–8341 均被占用')
     server=create_server(app,sockets=[sock],threads=4,max_request_body_size=42*1024**2)
     url=f'http://127.0.0.1:{port}/'
-    print('MOSFET Insight V3.7   '+url,flush=True)
+    print('MOSFET Insight V3.10   '+url,flush=True)
     print('请保留此窗口。关闭窗口或按 Ctrl+C 停止本地服务。',flush=True)
     if '--quiet' not in sys.argv:
         webbrowser.open(url)

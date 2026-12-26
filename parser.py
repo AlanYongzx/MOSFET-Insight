@@ -66,6 +66,9 @@ def parse(blob,filename=""):
     item['c']='注意：与首页 Ω 数值相同，内页标作 mΩ，暂停用于计算。'+item['c']
   from limits35 import supplement_limits
   supplement_limits(d,result['items'],spec)
+  if re.search('CoolSiC|SiC Trench',head,re.I):
+   from sic310 import supplement as sic_params
+   sic_params(d,result,spec)
   return result
 
 def read(pg,out):
@@ -160,3 +163,4 @@ def read(pg,out):
   if s=='VGS' and 'transient' in line.lower():
    ns=re.fullmatch(r'(-\d+)/\+(\d+)',tail)
    if ns:add('VGS',[float(ns[1]),None,float(ns[2])],line,y-9,y+9)
+

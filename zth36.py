@@ -158,3 +158,7 @@ def stplot(pg):
   if n not in (0,1):continue
   out=pack(pg,[l,t,r,b],[-5,0,n-3,n],x,y,True,'矢量 · ST 5×3 对数模板，端点推定')
   if out:return out
+
+
+
+
