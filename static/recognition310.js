@@ -3,7 +3,7 @@
 function recognition310(device){
  const overview=document.createElement('section')
  overview.className='panel rec310'
- overview.innerHTML=`<div class="recHead"><b>识别结果</b><span role="status">正在核对原图…</span><button id="refresh310">重新识别</button></div><div class="recGrid"></div><div class="recTips"></div>`
+ overview.innerHTML=`<div class="recHead"><b>识别结果</b><span role="status">正在核对原图…</span><button id="open312">多曲线识别与核对 ↗</button><button id="refresh310">重新识别</button></div><div class="recGrid"></div><div class="recTips"></div>`
  $('#view .panel').before(overview)
  const status=overview.querySelector('[role=status]'),tips=overview.querySelector('.recTips')
  function button(parent,title,fn){
@@ -19,6 +19,7 @@ function recognition310(device){
   for(const item of candidates)button(details,item.k+' '+item.vals.filter(v=>v!=null).join(' / ')+' '+item.u,()=>entry310(null,false,item.k,item))
   overview.after(details);details.className='panel lab recPending'
  }
+ $('#open312').onclick=()=>{tab=12;render()}
  const refresh=$('#refresh310')
  refresh.onclick=async()=>{
   refresh.disabled=true;status.textContent='正在读取原始 PDF…'

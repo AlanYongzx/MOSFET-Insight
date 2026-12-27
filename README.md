@@ -1,33 +1,43 @@
-# MOSFET Insight V3.10
+# MOSFET Insight V3.12 · 图表工作台
 
-在本机读取 MOSFET 数据手册，核对参数和曲线，比较器件并估算损耗、结温与换流条件。
+MOSFET Insight 是本地运行的 MOSFET 数据手册分析工具，支持参数提取、曲线数字化、器件对比、损耗与电热分析、ZVS 换流和 SOA 脉冲能力检查。
 
-[下载 V3.10 源码与示例](https://github.com/AlanYongzx/MOSFET-Insight/archive/refs/heads/main.zip) · [更新记录](CHANGELOG.md) · [识别验证报告](docs/validation310.html)
+[下载 V3.12 本地版](https://github.com/AlanYongzx/MOSFET-Insight/releases/download/v3.12/MOSFET-Insight-V3.12-local.zip) · [更新说明](docs/release312.md) · [历史版本](CHANGELOG.md)
 
-## Windows 快速启动
+[在本机打开](http://127.0.0.1:8312/) · [ST 电容图](http://127.0.0.1:8312/?device=SCT015W120G3-4AG&figure=8) · [可交互的六图核验与全库结果](V3.12图表识别验证.html)
 
-1. 安装 Python 3.14 x64 和 Python 启动器 `py`，将压缩包完整解压到可写目录。
-2. 双击 `启动V3.10.cmd`，首次联网安装依赖。保留命令窗口，浏览器打开 [本地系统](http://127.0.0.1:8322/)。
-3. 上传 PDF。源码中的 `datasheets/` 提供 8 份示例，可自行导入。轻量本地包不含 PDF。
-4. 关闭服务请在命令窗口按 Ctrl+C。若已启动其他副本，请先关闭旧服务。
+## 曲线标定 · 翻页与草稿
 
-也可在安装依赖后运行 `python start3.py`。使用 `python launcher.py` 可在首次启动时自动导入示例，端口占用时请使用窗口打印的地址。用 `python smoke310.py` 在临时库测试 8 份示例、导出与瞬态热算例。
+进入「曲线标定」，在精密标定区顶部点击上一页、下一页，或输入 PDF 页码并回车。全屏下保留同一工具栏。焦点在画布时可用 Page Up / Page Down。缩略图标出当前页、草稿和已存曲线。
 
-## 从识别到复核
+从「目标曲线」选择图号，可跳到候选图框。IRF3205PbF 示例中，第 3 页有输出、转移特性与 RDS(on)，第 4 页有 Coss。请核对坐标、单位和测试条件，识别不全时可通过缩略图选页后手动框选。
 
-- 在参数明细中查看 VDSS、ID、IDM、RDS(on)、Qg 和输出特性。点「重新识别」补齐缺项，原记录和已保存标定保留。图片表格读数逐项核对后才参与计算。
-- 从候选进入原页，检查坐标类型、量程、单位、图例和工况。无法自动提取时，手动选页、框图、标轴、描点、预览并另存。支持输出特性、转移特性与自定义曲线。
-- 在特性曲线中查看 Coss、Qoss 和 Eoss 交叉校验。积分估算受可用电压范围限制，缺少独立参考时无法确认精度。
-- 可比较多款器件、导入 CSV 或 MAT 波形、估算热态损耗、ZVS 电流及死区、使用 Foster 热网络模拟功率脉冲。支持 HTML、Excel、JSON 和曲线 CSV 导出。
+同一浏览器、同一本地地址下，每个器件每页保留一份活动草稿，包括图框、基准、坐标、锁定状态和描点。切回页面时草稿优先。同页要做多条曲线时，请先预览并另存，再重新框选。清除草稿仅影响本页。浏览器草稿不随安装包迁移，清除站点数据会丢失草稿。
 
-## 验证与边界
+## 启动与数据
 
-英飞凌 SiC 留出组首次检出 195/207，修复后为 207/207。跨厂商组检出 183/232。检出指至少一类输出曲线有直接轨迹或候选。下载后用浏览器打开 `docs/validation310.html` 可按型号检索复测记录。详见[版本说明](docs/release310.md)。
+Windows 建议 Python 3.14 x64 和 py 启动器。完整解压至可写目录，双击「启动V3.12.cmd」。首次在新目录运行会联网安装依赖，需要保留命令窗口。已有环境可直接运行 `python start3.py`。如启动时提示端口被占用，请先关闭另一份服务。关闭服务后备份整个 data312 目录。不要将 MOS_DATA 指向旧库。浏览器内草稿和设置不会跨端口迁移。
 
-原图读数、积分和热模型均需在真实工况下复核。IDM 不能单独确定允许过流，需结合 SOA、脉宽、散热与保护。软件结果不能替代样机验证。
+开发工作区的 data312 由 V3.11 的 234 份记录独立复制，并加入 ST 专项手册。V3.10 的独立标注未自动合并。轻量 ZIP 不含原始 PDF 或器件库，使用者可自行下载 [ST SCT015W120G3-4AG](https://www.st.com/resource/en/datasheet/sct015w120g3-4ag.pdf) 并上传，报告离线可读。图表内容版权归原厂。
 
-## 数据与升级
+## 一张图如何校对
 
-默认库为 `data310/`。备份时关闭服务并复制整个目录。可用 `MOS_DATA` 指定独立目录。升级请保留原库，在新目录重新导入 PDF。浏览器草稿与设置随地址和端口隔离，请提前保存。不会自动迁移旧版本数据库。
+1. 上传或选择器件，点击「图表工作台」。图表目录按页码和图号定位。左侧是 PDF 原图，右侧是叠加预览。滚轮缩放，拖动平移。识别没有定位时，输入页码并选「＋ 手动框图」。
+2. 核对绘图区四边，勿把图题、刻度文字或图例外框算进去。「调图框」可拖角点或重画。「按框读刻度」会更新轴证据。读取不到的轴保留原值，需手动核对。
+3. 核对线性或对数坐标。查看「基准线」，用「对齐原图网格」将基准贴合到原图长线，再按轴拟合。可增加、拖动、删除或修改刻度。至少两点才能确定映射，建议至少三个分布较远的点。对数坐标必须大于零。
+4. 缺线或调整过框时按「按框重新分线」。点彩色标签单独查看轨迹，核对名称和工况，尤其是交叉、急转弯和共起点位置。没有识别到轨迹时请新建曲线，补描两个以上不同横坐标的点。修正点模式可拖动或按方向键微调，Shift 更细。
+5. 点击「保存整图」后可下载 CSV。保存前的编辑只在当前器件会话中暂存。自动图的「还原」会清除本图修订，手动图可删除。删除器件会清除其图表记录。
+6. 要把单线交给已有流程，选择曲线后用「送到曲线标定」，再预览并另存。支持 ID–VDS、ID–VGS、温度导通电阻、Coss、Qoss、Eoss 的已有单位。整图记录不自动用于损耗、ZVS 或 SOA 计算。开关能量和其他类型可导出 CSV。
 
-示例 PDF 版权归各制造商。英文 OCR 数据来自 [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast)，许可见 [tessdata/LICENSE](tessdata/LICENSE)。其他依赖遵循各自的许可证。
+## 方法与开源参考
+
+- [PDFFigures 2](https://github.com/allenai/pdffigures2) 的图题邻域与互斥分配思路用于多图定位。实现结合长线连通域、图题上下布局、全页一对一匹配及轴语义检查。
+- [ChartExtractor 标定实现](https://github.com/ov9bo/ChartExtractor/blob/a07b3a77fdadbd8315a30dc22e5dc21408a69a98/src/chart_extractor/calibration.py) 和 [LinePilot](https://github.com/rayana07/LinePilot) 用于对照异常刻度处理。这里用 PDF 文字、局部 OCR、主网格数字切片和多点一致性拟合，比较线性与对数模型。网格吸附独立于轴范围修改。
+- [ChartDetective](https://github.com/m-damien/ChartDetective) 的矢量图交互思路用于保留 PDF 原始几何。路径按子段和样式拆分，按切线连续性重组。位图采用独立追踪，保留原页坐标以便手动修正。
+- [LineEX](https://github.com/Shiva-sankaran/LineEX/blob/b5776d501696087894613fc7accf2180f98f89fe/modules/Grouping_legend_mapping/grouping.py) 将轨迹分组与图例映射解耦。本版按几何距离、工况和顺序分配标签，证据不足仅编号。没有搭载上述项目的模型权重。OCR 使用随包的英文识别数据，许可见 tessdata/LICENSE。
+
+## 验证边界
+
+开发目录 audit/validation312.csv 为逐份清单，audit/panels312.csv 为逐图结果，reference/Figure*.csv 为六图坐标。图表候选含单位预填与未命名分支。通用引擎与旧版专用提取器互补，同一图可能出现两种候选。多线接近、纯扫描件、未标刻度、图题印错及复杂图例仍需核对。实际器件选择与脉冲能力应复查原厂条件、SOA、热边界与实测。
+
+复现六图测试时，将上述 ST 原厂手册保存为 `reference/SCT015W120G3-4AG.pdf`，安装依赖后在项目根目录运行 `python test_trace312.py` 和 `python anchors312.py`。后者会重新生成 `audit/anchors.csv`。完整批量验证的原始手册未随仓库发布。

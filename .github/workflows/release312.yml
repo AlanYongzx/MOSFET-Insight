@@ -1,0 +1,25 @@
+name: Publish MOSFET Insight V3.12
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release312.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'AlanYongzx/MOSFET-Insight'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Package local Windows source and publish v3.12
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          mapfile -t files < docs/package312.txt
+          git archive --format=zip -o MOSFET-Insight-V3.12-local.zip HEAD -- "${files[@]}"
+          unzip -tq MOSFET-Insight-V3.12-local.zip
+          sha256sum MOSFET-Insight-V3.12-local.zip > SHA256SUMS.txt
+          gh release create v3.12 MOSFET-Insight-V3.12-local.zip SHA256SUMS.txt --target "$GITHUB_SHA" --latest --title 'MOSFET Insight V3.12 · 图表工作台与多页标定' --notes-file docs/release312.md

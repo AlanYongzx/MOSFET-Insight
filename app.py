@@ -9,10 +9,12 @@ from waitress import serve
 
 app=Flask(__name__)
 app.config.update(MAX_CONTENT_LENGTH=40*1024**2,TRUSTED_HOSTS=['127.0.0.1','localhost'])
-root=Path(os.environ.get('MOS_DATA',Path(__file__).parent/'data310'))
+root=Path(os.environ.get('MOS_DATA',Path(__file__).parent/'data312'))
 root.mkdir(exist_ok=True)
 def db():return sqlite3.connect(root/'devices.sqlite',timeout=12)
 with db() as c:
+ c.execute('create table if not exists soa311(id text primary key,payload text)')
+ c.execute('create table if not exists charts312(id text primary key,revision integer,payload text)')
  c.execute('create table if not exists corrections38(id text,side text,payload text,primary key(id,side))')
  c.execute('create table if not exists thermal36(id text primary key,payload text)')
  c.execute('create table if not exists custom(n integer primary key autoincrement,id text,cfg text,result text)')
@@ -21,8 +23,9 @@ with db() as c:
  c.execute('create table if not exists reviewed(id text,stamp text,at text default CURRENT_TIMESTAMP,primary key(id,stamp))')
  c.execute('create table if not exists revisions(id text,n integer,version integer,before text,at text default CURRENT_TIMESTAMP)')
  c.execute('create table if not exists migrated(source text,id text,tag text,at text default CURRENT_TIMESTAMP,primary key(source,id,tag))')
- if c.execute('pragma user_version').fetchone()[0]>310:raise RuntimeError('数据库来自更高版本')
- c.execute('pragma user_version=310')
+ if c.execute('pragma user_version').fetchone()[0]>312:raise RuntimeError('数据库来自更高版本')
+ c.execute('pragma user_version=312')
+c.close()
 def get(key):
  with db() as c:r=c.execute('select payload,version from docs where id=?',(key,)).fetchone()
  if not r:abort(404)
@@ -212,7 +215,7 @@ def frames38(key,p):
   return {'frames':[convert(f) for f in found]}
 
 @app.route('/thermal/<key>',methods=['GET','POST'])
-def thermal36(key):
+def thermal36(key,read_only=False):
  from thermal38 import scan38
  from electro36 import fit,params,solve
  with library_lock,db() as c:
@@ -238,7 +241,7 @@ def thermal36(key):
   row=c.execute('select payload from corrections38 where id=? and side=?',(key,side)).fetchone()
   if row:data.update(json.loads(row[0]),corrected=True)
   data['stamp']=hashlib.sha256(json.dumps(data['curve'],sort_keys=True).encode()).hexdigest()[:20]
-  if request.method=='GET':return data
+  if read_only or request.method=='GET':return data
   o=request.get_json()
   if not isinstance(o,dict) or o.get('version')!=d['version']:return {'error':'器件数据已变化，请刷新'},409
   if (data.get('corrected') or 'stamp' in o) and o.get('stamp')!=data['stamp']:return {'error':'标定已变更，请刷新'},409
@@ -252,6 +255,33 @@ def thermal36(key):
    if side=='JA':ans.update(board=o['board'][:300],ta=o['ta'],ja=o['ja'])
    return ans
   except (ValueError,OverflowError) as e:return {'error':str(e).replace('壳温','边界温度').replace('θJC','θ'+side)},400
+
+@app.route('/soa311/<key>',methods=['GET','POST'])
+def soa_view(key):
+ from soa311 import extract as extract_soa
+ from limits311 import limits,details
+ from ratings310 import ratings
+ with library_lock:
+  d=get(key)
+  with db() as c:
+   row=c.execute('select payload from soa311 where id=?',(key,)).fetchone()
+   if row:frames=json.loads(row[0])
+   else:
+    with lock,pdf.open(root/(key+'.pdf')) as doc:frames=extract_soa(doc)
+    c.execute('insert or replace into soa311 values (?,?)',(key,json.dumps(frames,allow_nan=False)))
+   saved=[(n,json.loads(a)[0]) for n,a in c.execute('select n,result from custom where id=? order by n',(key,))]
+  th=thermal36(key,True)
+  data=details(frames,ratings(root/(key+'.pdf'),d['items']),th,saved)
+  if not data['tj']:
+   from temperature311 import supplement
+   data['tempSource']=supplement(root/(key+'.pdf'))
+   if data['tempSource']:data['tj']=data['tempSource']['value']
+  data['signature']=hashlib.sha256(json.dumps(data,sort_keys=True).encode()).hexdigest()
+  if request.method=='GET':return data
+  o=request.get_json()
+  if not isinstance(o,dict) or data['signature']!=o.get('signature'):return {'error':'标定或参数已变更，请重新打开分析'},409
+  try:return dict(rows=limits(data,o))
+  except (TypeError,KeyError,ValueError,ArithmeticError) as err:return {'error':str(err)},422
 
 @app.post('/switch/<key>')
 def switching(key):
@@ -380,7 +410,7 @@ def remove(key):
   if not c.execute('delete from docs where id=? and version=?',(key,d['version'])).rowcount:abort(409)
   c.execute('delete from custom where id=?',(key,))
   c.execute('delete from curves where id=?',(key,))
-  for table in ('reviewed','revisions','migrated','thermal36','corrections38'):c.execute('delete from '+table+' where id=?',(key,))
+  for table in ('reviewed','revisions','migrated','thermal36','corrections38','soa311','charts312'):c.execute('delete from '+table+' where id=?',(key,))
   try:
    backup=path.read_bytes() if path.exists() else None
    path.unlink(missing_ok=True)
@@ -441,7 +471,9 @@ def export(key,fmt):
   b=f.getvalue()
  else:abort(404)
  return send_file(io.BytesIO(b),download_name=d['name']+'.'+fmt,as_attachment=True)
-if __name__=='__main__':serve(app,host='127.0.0.1',port=int(os.environ.get('MOS_PORT','8322')),threads=4,max_request_body_size=42*1024**2)
+from charts312 import install
+install(app,root,lambda:db(),get,library_lock)
+if __name__=='__main__':serve(app,host='127.0.0.1',port=int(os.environ.get('MOS_PORT','8312')),threads=4,max_request_body_size=42*1024**2)
 
 
 

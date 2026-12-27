@@ -428,7 +428,7 @@ function precision310(canvas,id,source,points,setPoints,split,invalidate,traces)
    remember();const axis=adding;adding=''
    const i=refs.length
    refs.push({axis,pos:q[axis==='x'?0:1],value:0,source:'manual',off:true})
-   active='r'+i;quality();draw()
+   active='r'+i;changed()
    const input=side.querySelector('[data-num="'+i+'"]');input.focus();input.select()
    toast('填写刻度后勾选参与拟合');return
   }
@@ -511,8 +511,8 @@ function precision310(canvas,id,source,points,setPoints,split,invalidate,traces)
   else{z*=prev[0]/W;ox+=(W-prev[0])/2;oy+=(H-prev[1])/2;view()}
  })
  ro.observe(canvas)
- return {draw,quality,refresh:()=>{active=null;quality();draw()},locked:()=>locked,refs:()=>refs,reset(data=[]){
-  locked=points().length>2&&validAxes();lastTap=null;drag=null;cancelHD();tile?.img.close();tile=null;refs=structuredClone(data);active=null;undo=[];redo=[];adding='';mouse=null
+ return {draw,quality,refresh:()=>{active=null;quality();draw()},locked:()=>locked,refs:()=>refs,reset(data=[],lockState){
+  locked=(lockState??(points().length>2))&&points().length>=2&&validAxes();lastTap=null;drag=null;cancelHD();tile?.img.close();tile=null;refs=structuredClone(data);active=null;undo=[];redo=[];adding='';mouse=null
   fitView(points().length>=2);quality();draw()
  }}
 }

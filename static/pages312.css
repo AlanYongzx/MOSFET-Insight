@@ -1,0 +1,12 @@
+#precision310:not(.full310){overflow:clip}
+#precision310 .pages312{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 10px;background:#e8f5f4;color:#164354;flex:none;border-bottom:1px solid #c5e2e0}
+#precision310 .pages312 button{font-weight:600;background:white;color:#11675f;border:1px solid #bfd9db}
+#precision310 .pages312 button:disabled{opacity:.48;cursor:default}
+#precision310 .pages312 button:is(:hover:not(:disabled),[aria-expanded=true],[aria-current=page]){background:#007c70;color:white}
+#precision310 .number312{font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#precision310 #pg3{width:55px;min-width:0;padding:5px;text-align:center;font-size:13px}
+#precision310 #target312{flex:1 1 190px;min-width:0;max-width:100%;margin-left:auto;color:#114557}
+#thumbs312:not([hidden]){display:grid;grid-template-columns:repeat(auto-fill,minmax(114px,1fr));position:absolute;inset:100% 0 auto;overflow:auto;overscroll-behavior:contain;max-height:55vh;gap:9px;padding:12px;background:#eaf1f5;box-shadow:0 6px 15px #13374930}
+#precision310 #thumbs312 button{padding:5px;min-width:0;font-size:12px}
+#thumbs312 img{display:block;width:100%;height:150px;object-fit:contain;background:white;margin-bottom:5px}
+@media(max-height:700px){#precision310 .pages312{padding-block:3px}}

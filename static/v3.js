@@ -75,15 +75,22 @@ async function studioView(initial){
  const tool=precision310(canvas,id,()=>img,()=>xy,v=>{xy=v},split,()=>{rev++;paint();draft()},()=>shown?[shown]:branches)
  $('#precision310').insertBefore($('#split32'),$('.body310'))
  function load(c){
+  const page=num3('pg3')
+  pager.update(page)
+  edited=false;keepDraft=false
+  const existing=readDraft(page)
+  $('#restoreDraft310').hidden=$('#discard310').hidden=!existing
+  draftStatus.textContent=existing?'本页有草稿 · P.'+page:''
   previousMode=val3('mode3');meta=null;$('#info39').hidden=true;rev++;xy=c?.xy?structuredClone(c.xy):[];fillLabels310(c)
+  $('#try3').disabled=true
   img=new Image();delete canvas.dataset.loaded;tool.reset()
-  img.onload=e=>{if(!area.isConnected||e.target!==img)return;if(!$('#retryPage310').hidden){$('#retryPage310').hidden=true;hint('原图已恢复，可以继续标定。')}canvas.dataset.loaded=String(num3('pg3'));tool.reset(c?.refs310);paint(c?.source||c&&[...data.series,...data.extra310].find(s=>s.custom===+val3('saved3')))}
+  img.onload=e=>{if(!area.isConnected||e.target!==img)return;if(!$('#retryPage310').hidden){$('#retryPage310').hidden=true;hint('原图已恢复，可以继续标定。')}canvas.dataset.loaded=String(page);$('#try3').disabled=false;tool.reset(c?.refs310,c?.locked);paint(c?.source||c&&[...data.series,...data.extra310].find(s=>s.custom===+val3('saved3')))}
   $('#retryPage310').hidden=true
   img.onerror=e=>{if(area.isConnected&&e.target===img){$('#retryPage310').hidden=false;hint('原图加载失败。请核对页码，或检查本地手册文件后重试。',true)}}
   img.src='/doc/'+id+'/'+num3('pg3');paint()
  }
  let previousMode=val3("mode3")
- area.oninput=e=>{if(!['saved3','branch32'].includes(e.target.id)){if(e.target.id==='mode3'&&split()&&xy.length>2){if(!confirm('框选多曲线会清除现有锚点，继续？')){$('#mode3').value=previousMode;return}xy=xy.slice(0,2)}
+ area.oninput=e=>{if(e.target.closest(".pages312"))return;if(!['saved3','branch32'].includes(e.target.id)){if(e.target.id==='mode3'&&split()&&xy.length>2){if(!confirm('框选多曲线会清除现有锚点，继续？')){$('#mode3').value=previousMode;return}xy=xy.slice(0,2)}
   if(e.target.id==='kind3'&&!meta&&!tool.locked()&&isExtra310()&&[0,1,2,3].map(i=>val3('axis'+i)).join(',')==='-50,175,0,2'){
    for(let i=0;i<4;i++)$('#axis'+i).value=''
    toast('请按原图填写横纵轴范围')
@@ -99,39 +106,51 @@ async function studioView(initial){
   feedback.textContent=message
   feedback.classList.toggle('warn310',error)
  }
- function readDraft(){
-  try{return JSON.parse(localStorage.getItem(draftKey))}catch{return null}
+ const targets=new Map()
+ let cache={},lastPage
+ try{
+  const old=JSON.parse(localStorage.getItem(draftKey))
+  if(old?.p){cache=old.pages312||{[old.p]:old};lastPage=old.p}
+ }catch{}
+ const pager=pages312(id,d.pages,goPage,p=>!!cache[p],saved,guides)
+ function readDraft(p=pager.current()){return cache[p]}
+ function persist(p){
+  const q=cache[p]||Object.values(cache).at(-1)
+  if(q)localStorage.setItem(draftKey,JSON.stringify({...q,pages312:cache}))
+  else localStorage.removeItem(draftKey)
  }
+ $('#lock310').addEventListener('click',()=>{if(xy.length>=2)draft()})
+
  function draft(){
   if(!area.isConnected||restoring||!canvas.dataset.loaded)return
   if(!edited&&readDraft()&&!$('#restoreDraft310').hidden){
    if(keepDraft||!xy.length)return
-   if(!confirm('此器件已有未恢复的草稿。用本次描点覆盖草稿？取消可保留原草稿。')){
+   if(!confirm('本页已有未恢复的草稿。用本次描点覆盖草稿？取消可保留原草稿。')){
     keepDraft=true;draftStatus.textContent='原草稿已保留，本次描点尚未暂存'
     return
    }
    $('#restoreDraft310').hidden=true
   }
   edited=true
-  const obj={p:+canvas.dataset.loaded,kind:val3('kind3'),axes:[0,1,2,3].map(i=>val3('axis'+i)),logs:val3('scale3'),mode:val3('mode3'),note:val3('note3'),labels:labels310(),xy,refs310:tool.refs(),meta,fix:$('#fix32').checked}
+  const obj={override:!!meta&&!!$('#override39')?.checked,p:+canvas.dataset.loaded,kind:val3('kind3'),axes:[0,1,2,3].map(i=>val3('axis'+i)),logs:val3('scale3'),mode:val3('mode3'),note:val3('note3'),labels:labels310(),xy,refs310:tool.refs(),meta,locked:tool.locked(),fix:$('#fix32').checked}
   try{
-   localStorage.setItem(draftKey,JSON.stringify(obj))
+   cache[obj.p]=structuredClone(obj)
+   pager.update(obj.p)
+   persist(obj.p)
    draftStatus.textContent='草稿已存 · P.'+obj.p
    $('#discard310').hidden=false
-  }catch{draftStatus.textContent='浏览器未能保存草稿，请及时另存曲线'}
+  }catch{draftStatus.textContent='仅本次标定区内暂存，离开前请另存曲线'}
  }
  function discard(){
-  try{localStorage.removeItem(draftKey)}catch{}
+  const p=pager.current()
+  delete cache[p];targets.delete(p);pager.update(p)
+  try{persist(p)}catch{hint('未能清除浏览器中的草稿，请检查存储设置。',true)}
   edited=false;keepDraft=false;draftStatus.textContent='';$('#restoreDraft310').hidden=true;$('#discard310').hidden=true
  }
- const oldDraft=readDraft()
- if(oldDraft?.p){
-  draftStatus.textContent='发现未完成的标定 · P.'+oldDraft.p
-  $('#restoreDraft310').hidden=false;$('#discard310').hidden=false
- }
- $('#discard310').onclick=()=>{if(confirm('清除该器件的浏览器草稿？已保存曲线不会删除。'))discard()}
- $('#restoreDraft310').onclick=()=>{
-  const q=readDraft()
+ $('#discard310').onclick=()=>{if(confirm('清除本页草稿？其他页和已保存曲线不受影响。'))discard()}
+ $('#restoreDraft310').onclick=()=>{if(!edited||!canvas.dataset.loaded)restore(readDraft());else hint('已是本页最新草稿，可直接继续描点或预览。')}
+ function restore(q){
+
   if(!q||!Number.isInteger(q.p)||q.p<1||q.p>d.pages||!Array.isArray(q.xy)||!Array.isArray(q.axes))return hint('无法恢复这份草稿，可清除后重新标定。',true)
   restoring=true
   $('#saved3').value='';$('#pg3').value=q.p;$('#kind3').value=q.kind;$('#scale3').value=q.logs;$('#mode3').value=q.mode
@@ -143,7 +162,10 @@ async function studioView(initial){
    meta=q.meta;$('#info39').hidden=false
    $('#info39').innerHTML='<label><input id="override39" type="checkbox"> 已核对原图并手动更正参数或分支</label>'
   }
-  restoring=false;edited=true;$('#restoreDraft310').hidden=true
+  if(q.meta)$('#override39').checked=!!q.override
+  restoring=false;edited=true
+  draftStatus.textContent='已恢复 · P.'+q.p
+  $('#restoreDraft310').hidden=false
   hint('已恢复草稿，请复核坐标、条件和锚点后重新预览。')
  }
  function manual(){
@@ -164,14 +186,14 @@ async function studioView(initial){
  }
  $('#manualMode310').onclick=manual
  $('#newFrame310').onclick=()=>{
-  if((xy.length||readDraft())&&!confirm('重新框选将清除图框、描点与该器件草稿。已另存的曲线不受影响。'))return
+  if((xy.length||readDraft())&&!confirm('重新框选将清除图框、描点与本页草稿。已另存的曲线不受影响。'))return
   boxes.value='';$('#saved3').value='';meta=null;$('#info39').hidden=true;xy=[]
   for(let i=0;i<4;i++)$('#axis'+i).value=''
   tool.reset();manual();discard()
  }
  $('#retryPage310').onclick=()=>{img.src='/doc/'+id+'/'+num3('pg3')+'?retry='+Date.now()}
  area.addEventListener('change',e=>{
-  if(e.target.matches('#precision310 [data-num],#precision310 [data-on],#kind3,#note3,#mode3,#scale3,#customFields310 input,[id^=axis],#fix32'))draft()
+  if(e.target.matches('#precision310 [data-num],#precision310 [data-on],#kind3,#note3,#mode3,#scale3,#override39,#customFields310 input,[id^=axis],#fix32'))draft()
  })
 
  $('#find38').onclick=async()=>{
@@ -215,19 +237,32 @@ async function studioView(initial){
     break
    }
   }
-  tool.reset(a.refs);paint();hint('已选图框。核对坐标后可预览分线或改用手动取点。');$("#precision310").scrollIntoView({block:"start"})
+  tool.reset(a.refs);paint();draft();hint('已选图框。核对坐标后可预览分线或改用手动取点。');$("#precision310").scrollIntoView({block:"start"})
  }
- $('#pg3').onchange=()=>{
-  const p=num3('pg3')
-  if(!Number.isInteger(p)||p<1||p>d.pages){$('#pg3').value=canvas.dataset.loaded||1;hint('页码请输入 1 至 '+d.pages+' 的整数。已保留原图和描点。',true);return}
-  if(edited&&xy.length&&p!==+canvas.dataset.loaded&&!confirm('切换页面后可通过恢复草稿找回本页。继续？')){$('#pg3').value=canvas.dataset.loaded;return}
-  if($('#guideSic')){
-   $('#guideSic').querySelectorAll('button').forEach(b=>b.classList.remove('primary'))
-   for(let j=0;j<4;j++)$('#axis'+j).value=''
-   $('#note3').value='';$('#scale3').value=''
-   hint('已更换原图。请重新核对曲线类型、轴范围和线性或对数坐标。')
+ function goPage(p,q){
+  if(!Number.isInteger(p)||p<1||p>d.pages){pager.update();hint('页码请输入 1 至 '+d.pages+' 的整数。已保留原图和描点。',true);return}
+  if(!q&&p===pager.current()&&img){pager.update();return}
+  if(keepDraft&&xy.length&&!confirm('本次描点尚未暂存，继续切换将丢失这些修改。继续？')){pager.update();return}
+  if(readDraft(p)&&!q?.n){
+   restore(readDraft(p))
+   if(q)hint('已定位第 '+p+' 页，优先恢复本页草稿。要换图请先另存，再重新框选。')
+   return
   }
-  if(readDraft())$('#restoreDraft310').hidden=false;edited=false;$('#saved3').value='';boxes.innerHTML='<option>选择图框</option>';found=[];load()}
+  if(!q)q=targets.get(p)
+  if(q?.guide){openGuide(q.guide);return}
+  if(q&&!q.n)targets.set(p,q)
+  const item=q?.n?q:!q&&saved.find(v=>v.cfg.p===p)
+  if(item){$('#saved3').value=String(item.n);$('#saved3').onchange();return}
+  $('#saved3').value='';$('#pg3').value=p;boxes.innerHTML='<option value="">选择图框</option>';found=[]
+  $('#guideSic')?.querySelectorAll('button').forEach(b=>b.classList.remove('primary'))
+  $('#note3').value='';$('#scale3').value=q?.logs||''
+  if(q){$('#kind3').value=q.kind;$('#mode3').value='0'}
+  for(let i=0;i<4;i++)$('#axis'+i).value=q?.axes?.[i]??''
+  msg.textContent='可自动识别本页图框或手动框选。'
+  load(q)
+  hint(q?q.label+' · 候选图框，请核对参数、单位、轴范围和对数设置。':'第 '+p+' 页 · 请选择图框并核对轴范围。')
+ }
+
  $('#saved3').onchange=()=>{
   found=[];boxes.innerHTML='<option value="">选择图框</option>'
   const c=saved.find(s=>s.n===+val3('saved3'))?.cfg
@@ -272,6 +307,7 @@ async function studioView(initial){
  }
  $('#try3').onclick=()=>run(false);$('#save3').onclick=()=>run(true)
  if(data.offline)hint('未读取到历史曲线。可继续手动标定，保存前请确认服务已恢复。',true)
+ let openGuide
  if(window.reopen310){
   $('#saved3').value=String(window.reopen310);window.reopen310=null;$('#saved3').onchange()
  }else if(initial){
@@ -288,17 +324,19 @@ async function studioView(initial){
    $('#note3').value=initial.note
   }
   load(initial)
+ }else if(lastPage&&d.tech!=='SiC'){
+  restore(readDraft(lastPage))
  }else if(d.tech==='SiC'){
   const bar=document.createElement('div')
   bar.className='tools3';bar.id='guideSic'
   $('#precision310').before(bar)
-  const openGuide=q=>{
-   if(edited&&xy.length&&!confirm('切换原图？当前标定可通过恢复草稿找回。'))return
-   if(readDraft())$('#restoreDraft310').hidden=false
+  openGuide=q=>{
+
    edited=false;meta=null;found=[];boxes.innerHTML='<option>选择图框</option>'
    $('#saved3').value='';$('#info39').hidden=true
    $('#pg3').value=q.p
    const s=q.s
+   targets.set(q.p,{guide:q})
    $('#kind3').value=q.k+'|'+(s?.unit||({Coss:'pF',Qoss:'nC',Eoss:'μJ','RDS(on)':'×'})[q.k])
    $('#mode3').value='0';$('#scale3').value=s?.logs||'';$('#note3').value=s?.k==='RDS(on)'?s.note:''
    for(let j=0;j<4;j++)$('#axis'+j).value=s?.axes[j]??''
@@ -316,9 +354,9 @@ async function studioView(initial){
    for(const q of guides){
     const btn=document.createElement('button')
     btn.dataset.key=q.k+q.p;btn.textContent=q.k+' · P.'+q.p+(q.s?'':' · 仅图题')
-    btn.onclick=()=>openGuide(q);bar.append(btn)
+    btn.onclick=()=>goPage(q.p,{guide:q});bar.append(btn)
    }
-   openGuide(guides[0])
+    if(lastPage)restore(readDraft(lastPage));else openGuide(guides[0])
   }else{
    const p=data.series[0]?.p||1
    $('#pg3').value=p
@@ -328,9 +366,9 @@ async function studioView(initial){
     const btn=document.createElement('button');btn.textContent='P.'+i
     btn.onclick=()=>{$('#pg3').value=i;$('#pg3').onchange()};bar.append(btn)
    }
-   load()
+    if(lastPage)restore(readDraft(lastPage));else load()
   }
- }else load()
+ }else goPage(num3('pg3'))
 }
 let condition3={bus:40,temp:100,rms:10,gate:0,order:'p',metric:'Coss',prefer:'built'}
 function screen3(doc,series,o){
@@ -408,6 +446,4 @@ function draw3(target,lines,marker,unit){
  })
  target.innerHTML='<div class="legend3">'+key+'</div><svg viewBox="0 0 910 240" width="100%" fill="#516779">'+svg+'</svg>'
 }
-
-
 

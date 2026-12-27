@@ -8,15 +8,15 @@ async function api(url,body){
  const json=body&&!(body instanceof FormData)
  let r
  try{r=await fetch(url,body?{method:'POST',headers:{'X-Insight':'1',...(json?{'Content-Type':'application/json'}:{})},body:json?JSON.stringify(body):body}:{})
- }catch{throw Error('本地服务连接中断。请重新启动 V3.10，保留当前页面后重试。')}
+ }catch{throw Error('本地服务连接中断。请重新启动 V3.12，保留当前页面后重试。')}
  const a=await r.json().catch(()=>{throw Error(r.status===413?'文件过大，限制为 40 MB':'服务返回异常（'+r.status+'），请检查启动窗口后重试')})
  if(!r.ok)throw Error(a.error||(r.status==413?'文件过大，限制为 40 MB':'请求失败，请检查本地服务和输入'))
  return a
 }
 if(['8310','8315','8321'].includes(location.port)){
  const link=document.createElement('a')
- link.href='http://127.0.0.1:8322/'
- link.textContent='点击打开新版 V3.10 · SiC 图页定位与曲线核对'
+ link.href='http://127.0.0.1:8312/'
+ link.textContent='点击打开新版 V3.12 · SiC 图页定位与曲线核对'
  link.className='panel pad'
  el.before(link)
 }
@@ -66,11 +66,11 @@ function render(){
  el.innerHTML='<div class="hero">'+art+'<span class="badge">'+esc(d.tech)+' MOSFET</span>　<span class="muted">'+esc(d.brand)+'</span><h1>'+esc(d.name)+'</h1><p>'+esc(d.pkg)+'　 ·　Rev '+esc(d.rev)+'　 ·　'+d.pages+' 页　 ·　'+d.items.length+' 条记录</p></div><div class="metrics">'+['VDSS','RDS(on)','Qg','TJ'].map((k,j)=>{
  let a=d.items.filter(x=>x.k===k),r=(j==1?a.find(x=>x.vals[2]!=null):null)||a[0],n=j==0?0:j==3?2:r?.vals[1]!=null?1:2
  return '<button data-row="'+d.items.indexOf(r)+'" '+(r?'':'disabled')+'><span>'+['漏源耐压','导通电阻','栅极电荷','最高结温'][j]+' · '+k+'</span><strong>'+(r?.conflict&&!r.original?'待核对':r?.vals[n]??'—')+'</strong> <b>'+esc(r?.u)+'</b><small>'+names[n]+' · '+(a.length>1?a.length+' 组条件 · ':'')+(r?'第 '+r.p+' 页':'未提取')+'</small></button>'
- }).join('')+'<button id="idm310" disabled>脉冲电流读取中</button><button id="id310" disabled>连续电流读取中</button></div><div class="tabs">'+['参数明细','特性曲线','曲线标定','工况计算','热设计','ZVS 分析','非线性换流','电热仿真','原始手册'].map((t,j)=>{const i=[0,4,7,1,5,6,9,10,2][j];return '<button data-tab="'+i+'" class="'+(tab==i?'chosen':'')+'">'+t+'</button>'}).join('')+'</div><div id="view"></div>'
+ }).join('')+'<button id="idm310" disabled>脉冲电流读取中</button><button id="id310" disabled>连续电流读取中</button></div><div class="tabs">'+['参数明细','图表工作台','特性曲线','曲线标定','SOA 过流','工况计算','热设计','ZVS 分析','非线性换流','电热仿真','原始手册'].map((t,j)=>{const i=[0,12,4,7,11,1,5,6,9,10,2][j];return '<button data-tab="'+i+'" class="'+(tab==i?'chosen':'')+'">'+t+'</button>'}).join('')+'</div><div id="view"></div>'
  loadRatings310(d)
  if(tab===7){const init=window.pending31;window.pending31=null;studioView(init)}if(d.items.some(r=>r.conflict&&!r.original))$('#view').insertAdjacentHTML('beforebegin','<div class="notice bad">首页与内页电阻单位冲突，该参数已停用。请先核对并修订。</div>')
  if(d.variants?.length>1)$('#view').insertAdjacentHTML('beforebegin','<div class="notice">同一手册包含多个型号或订货代码，请核对封装与适用条件。'+d.variants.map(esc).join(' · ')+'</div>')
- if(tab===10)electro36();if(tab===9)switchView34();if(tab===0)table();if(tab===1)calc();if(tab===2)source();if(tab===4)curveView();if(tab===5||tab===6)engineering(tab===5)
+ if(tab===12)charts312();if(tab===11)soaView311();if(tab===10)electro36();if(tab===9)switchView34();if(tab===0)table();if(tab===1)calc();if(tab===2)source();if(tab===4)curveView();if(tab===5||tab===6)engineering(tab===5)
 }
 function table(){
  $('#view').innerHTML='<div class="panel"><div class="bar"><h2>电气与热参数　<small id="total"></small></h2><div class="actions"><input id="q" placeholder="查找参数或条件" type="search"><select id="group"><option value="">全部分类</option>'+groups.map(g=>'<option>'+g+'</option>').join('')+'</select></div></div><div class="scroll"><table><thead><tr><th>参数 / 名称</th><th align="right">Min</th><th align="right">Typ</th><th align="right">Max</th><th>单位</th><th>测试条件摘录</th><th>原文 ↗</th></tr></thead><tbody></tbody></table></div></div><div class="notice">点击记录核对原页或修订。横线表示未列出或未提取。条件可能省略共享单元格、上下标及脚注，请以原表为准。</div>'
@@ -150,7 +150,12 @@ document.onclick=e=>{if(!e.target.closest('summary'))$('details').open=false}
 async function openLibrary310(){
  try{
   const a=await api('/api')
-  docs=a;select(a[0])
+  docs=a
+  const params=new URLSearchParams(location.search)
+  const target=a.find(q=>q.id===params.get('device')||q.name===params.get('device'))
+  if(target&&params.has('figure')){
+   d=target;tab=12;window.jump312={fig:params.get('figure')};render()
+  }else select(target||a[0])
  }catch(e){
   el.innerHTML='<div class="panel pad"><h2>暂时无法打开器件库</h2><p>'+esc(e.message)+'</p><button class="primary" id="retryLibrary310">重新读取器件库</button></div>'
   $('#retryLibrary310').onclick=openLibrary310
@@ -164,7 +169,7 @@ async function getRatings310(doc){
  const response=await fetch('/ratings310/'+doc.id)
  if(response.ok)return response.json()
  if(response.status!==404)throw Error('电流读取失败')
- // An existing V3.10 service may still have the earlier route table.
+ // An existing V3.12 service may still have the earlier route table.
  bundled310??=api('/static/ratings-sample310.json')
  const result=structuredClone((await bundled310)[doc.id]||{IDM:[],ID:[]})
  for(const k of ['IDM','ID']){

@@ -1,0 +1,21 @@
+#soa311 .sgrid{display:grid;grid-template-columns:1.35fr 1fr;gap:24px;margin-top:18px}
+#soa311 .sgrid>div{min-width:0}
+#soa311 .inputs311,#soa311 .caps311{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 12px}
+#soa311 label{display:block;color:#365267;font-size:13px;margin:4px 0}
+#soa311 input:not([type=checkbox]),#soa311 select{width:100%;display:block;padding:8px;margin:3px 0}
+#soa311 svg{display:block;width:100%;max-height:550px;margin:10px auto}
+#soa311 #legend311{display:flex;flex-wrap:wrap;gap:5px}
+#soa311 #legend311 button{padding:6px 9px;border:1px solid #d5e5ea}
+#soa311 #status311,#soa311 .caps311 div{padding:12px;background:#e8f7f5;color:#056257;border-radius:8px}
+#soa311 .caps311 strong{font-size:22px;display:block}
+#soa311 .caps311{grid-template-columns:repeat(4,1fr)}
+#soa311 .sconfirm{padding:8px;background:#fff5e3;color:#754914}
+#soa311 p,#soa311 small{font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+#soa311 #solve311{width:100%;padding:12px;background:#00786b;color:#fff}
+#soa311 #solve311:disabled{opacity:.5}
+#soa311 details{position:static;color:#365267;margin:10px 0}
+#soa311 summary{cursor:pointer}
+#soa311 table{font-variant-numeric:tabular-nums;font-size:13px}
+#soa311 tbody tr:first-child{background:#e8f7f5}
+#answer311{margin-top:16px}
+@media(max-width:1050px){#soa311 .sgrid{grid-template-columns:1fr}#soa311 .caps311{grid-template-columns:repeat(2,1fr)}}
